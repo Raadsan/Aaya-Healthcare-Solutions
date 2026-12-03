@@ -1,0 +1,46 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.ts",
+  "scripts": {
+    "start": "node ./node_modules/tsx/dist/cli.mjs server.ts",
+    "dev": "node ./node_modules/nodemon/bin/nodemon.js --ext ts,json --exec node ./node_modules/tsx/dist/cli.mjs server.ts",
+    "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "prisma:generate": "node ./node_modules/prisma/build/index.js generate",
+    "prisma:push": "node ./node_modules/prisma/build/index.js db push",
+    "prisma:seed": "node ./node_modules/tsx/dist/cli.mjs ./prisma/seed.ts",
+    "prisma:seed-inventory": "node ./node_modules/tsx/dist/cli.mjs ./prisma/seed-inventory.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1169.0",
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "mariadb": "^3.5.5",
+    "multer": "^2.5.0",
+    "mysql": "^2.18.1",
+    "prisma": "^7.10.1",
+    "socket.io": "^4.8.4",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.11",
+    "nodemon": "^3.1.14",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

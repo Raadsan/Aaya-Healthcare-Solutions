@@ -1,0 +1,379 @@
+// inventory module. Enums belong with these tables.
+
+enum DocumentKind {
+  PURCHASE_ORDER
+  GOODS_RECEIPT
+  PURCHASE_RETURN
+  SUPPLIER_CREDIT
+  SALES_ORDER
+  SHIPMENT
+  SALES_RETURN
+  CUSTOMER_INVOICE
+  CUSTOMER_CREDIT
+  VENDOR_BILL
+  CUSTOMER_PAYMENT
+  VENDOR_PAYMENT
+  STOCK_TRANSFER
+  STOCK_ADJUSTMENT
+  STOCK_COUNT
+  LANDED_COST
+}
+
+enum CommerceStatus {
+  DRAFT
+  APPROVED
+  POSTED
+  CANCELLED
+  REVERSED
+}
+
+enum StockMovementType {
+  OPENING
+  RECEIPT
+  SALE
+  CUSTOMER_RETURN
+  SUPPLIER_RETURN
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT
+  VALUE_ADJUSTMENT
+}
+
+enum ReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
+}
+
+model Branch {
+  id        Int         @id @default(autoincrement())
+  code      String      @unique @db.VarChar(32)
+  name      String      @db.VarChar(128)
+  isActive  Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  warehouses Warehouse[] @relation("Warehouse_branch")
+
+  @@index([isActive])
+  @@map("branches")
+}
+
+model Warehouse {
+  id         Int     @id @default(autoincrement())
+  code       String  @unique @db.VarChar(32)
+  name       String  @db.VarChar(128)
+  isTransit  Boolean @default(false)
+  isSellable Boolean @default(true)
+  isActive   Boolean @default(true)
+
+  branchId                           Int
+  branch                             Branch              @relation("Warehouse_branch", fields: [branchId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  inventoryPosition_warehouse        InventoryPosition[] @relation("InventoryPosition_warehouse")
+  reorderRule_warehouse              ReorderRule[]       @relation("ReorderRule_warehouse")
+  stockMovement_warehouse            StockMovement[]     @relation("StockMovement_warehouse")
+  stockTransfer_sourceWarehouse      StockTransfer[]     @relation("StockTransfer_sourceWarehouse")
+  stockTransfer_destinationWarehouse StockTransfer[]     @relation("StockTransfer_destinationWarehouse")
+  stockTransfer_transitWarehouse     StockTransfer[]     @relation("StockTransfer_transitWarehouse")
+  stockCount_warehouse               StockCount[]        @relation("StockCount_warehouse")
+  stockAdjustment_warehouse          StockAdjustment[]   @relation("StockAdjustment_warehouse")
+  stockReservation_warehouse         StockReservation[]  @relation("StockReservation_warehouse")
+
+  @@index([branchId])
+  @@map("warehouses")
+}
+
+model InventoryPosition {
+  id               Int     @id @default(autoincrement())
+  quantityOnHand   Decimal @default(0) @db.Decimal(18, 4)
+  quantityReserved Decimal @default(0) @db.Decimal(18, 4)
+  valueBase        Decimal @default(0) @db.Decimal(18, 2)
+  version          Int     @default(0)
+
+  warehouseId Int
+  warehouse   Warehouse @relation("InventoryPosition_warehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productId   Int
+  product     product   @relation("InventoryPosition_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([warehouseId, productId])
+  @@index([warehouseId])
+  @@index([productId])
+  @@map("inventory_positions")
+}
+
+model ReorderRule {
+  id              Int     @id @default(autoincrement())
+  minimumQuantity Decimal @db.Decimal(18, 4)
+  reorderQuantity Decimal @db.Decimal(18, 4)
+
+  warehouseId Int
+  warehouse   Warehouse @relation("ReorderRule_warehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productId   Int
+  product     product   @relation("ReorderRule_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([warehouseId, productId])
+  @@index([warehouseId])
+  @@index([productId])
+  @@map("reorder_rules")
+}
+
+model StockLot {
+  id             Int       @id @default(autoincrement())
+  lotNumber      String    @db.VarChar(64)
+  manufacturedAt DateTime? @db.Date
+  expiresAt      DateTime? @db.Date
+
+  productId               Int
+  product                 product               @relation("StockLot_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockMovement_lot       StockMovement[]       @relation("StockMovement_lot")
+  stockTransferLine_lot   StockTransferLine[]   @relation("StockTransferLine_lot")
+  stockCountLine_lot      StockCountLine[]      @relation("StockCountLine_lot")
+  stockAdjustmentLine_lot StockAdjustmentLine[] @relation("StockAdjustmentLine_lot")
+  stockReservation_lot    StockReservation[]    @relation("StockReservation_lot")
+
+  @@unique([productId, lotNumber])
+  @@index([productId])
+  @@map("stock_lots")
+}
+
+model StockSerial {
+  id           Int    @id @default(autoincrement())
+  serialNumber String @unique @db.VarChar(128)
+
+  productId                  Int
+  product                    product               @relation("StockSerial_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockMovementSerial_serial StockMovementSerial[] @relation("StockMovementSerial_serial")
+
+  @@index([productId])
+  @@map("stock_serials")
+}
+
+model CommerceDocument {
+  id        Int            @id @default(autoincrement())
+  number    String         @unique @db.VarChar(40)
+  kind      DocumentKind
+  status    CommerceStatus @default(DRAFT)
+  notes     String?        @db.Text
+  postedAt  DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  stockMovement_document   StockMovement[]  @relation("StockMovement_document")
+  stockTransfer_document   StockTransfer?   @relation("StockTransfer_document")
+  stockCount_document      StockCount?      @relation("StockCount_document")
+  stockAdjustment_document StockAdjustment? @relation("StockAdjustment_document")
+
+  @@index([kind, status])
+  @@map("commerce_documents")
+}
+
+model StockMovement {
+  id             Int               @id @default(autoincrement())
+  movementKey    String            @unique @db.VarChar(64)
+  type           StockMovementType
+  occurredAt     DateTime
+  quantityDelta  Decimal           @db.Decimal(18, 4)
+  valueDeltaBase Decimal           @db.Decimal(18, 2)
+  sourceLineKey  String            @db.VarChar(64)
+
+  documentId                         Int
+  document                           CommerceDocument         @relation("StockMovement_document", fields: [documentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  warehouseId                        Int
+  warehouse                          Warehouse                @relation("StockMovement_warehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productId                          Int
+  product                            product                  @relation("StockMovement_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lotId                              Int?
+  lot                                StockLot?                @relation("StockMovement_lot", fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reversesMovementId                 Int?
+  reversesMovement                   StockMovement?           @relation("StockMovement_reversesMovement", fields: [reversesMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockMovement_reversesMovement     StockMovement[]          @relation("StockMovement_reversesMovement")
+  stockMovementSerial_movement       StockMovementSerial[]    @relation("StockMovementSerial_movement")
+  inventoryCostLayer_receiptMovement InventoryCostLayer?      @relation("InventoryCostLayer_receiptMovement")
+  inventoryCostAllocation_issueMovement InventoryCostAllocation[] @relation("InventoryCostAllocation_issueMovement")
+  transferLineId                     Int?
+  transferLine                       StockTransferLine?       @relation("StockMovement_transferLine", fields: [transferLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  adjustmentLineId                   Int?
+  adjustmentLine                     StockAdjustmentLine?     @relation("StockMovement_adjustmentLine", fields: [adjustmentLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([warehouseId, productId, occurredAt])
+  @@index([documentId])
+  @@index([warehouseId])
+  @@index([productId])
+  @@index([lotId])
+  @@index([reversesMovementId])
+  @@index([transferLineId])
+  @@index([adjustmentLineId])
+  @@map("stock_movements")
+}
+
+model StockMovementSerial {
+  id Int @id @default(autoincrement())
+
+  movementId Int
+  movement   StockMovement @relation("StockMovementSerial_movement", fields: [movementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  serialId   Int
+  serial     StockSerial   @relation("StockMovementSerial_serial", fields: [serialId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([movementId, serialId])
+  @@index([movementId])
+  @@index([serialId])
+  @@map("stock_movement_serials")
+}
+
+model InventoryCostLayer {
+  id                Int     @id @default(autoincrement())
+  quantityReceived  Decimal @db.Decimal(18, 4)
+  quantityRemaining Decimal @db.Decimal(18, 4)
+  unitCostBase      Decimal @db.Decimal(18, 6)
+
+  receiptMovementId                 Int                       @unique
+  receiptMovement                   StockMovement             @relation("InventoryCostLayer_receiptMovement", fields: [receiptMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  inventoryCostAllocation_costLayer InventoryCostAllocation[] @relation("InventoryCostAllocation_costLayer")
+
+  @@map("inventory_cost_layers")
+}
+
+model InventoryCostAllocation {
+  id       Int     @id @default(autoincrement())
+  quantity Decimal @db.Decimal(18, 4)
+  costBase Decimal @db.Decimal(18, 2)
+
+  issueMovementId Int
+  issueMovement   StockMovement      @relation("InventoryCostAllocation_issueMovement", fields: [issueMovementId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  costLayerId     Int
+  costLayer       InventoryCostLayer @relation("InventoryCostAllocation_costLayer", fields: [costLayerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([issueMovementId, costLayerId])
+  @@index([issueMovementId])
+  @@index([costLayerId])
+  @@map("inventory_cost_allocations")
+}
+
+model StockTransfer {
+  id           Int       @id @default(autoincrement())
+  dispatchedAt DateTime?
+  receivedAt   DateTime?
+
+  documentId                 Int                 @unique
+  document                   CommerceDocument    @relation("StockTransfer_document", fields: [documentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sourceWarehouseId          Int
+  sourceWarehouse            Warehouse           @relation("StockTransfer_sourceWarehouse", fields: [sourceWarehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  destinationWarehouseId     Int
+  destinationWarehouse       Warehouse           @relation("StockTransfer_destinationWarehouse", fields: [destinationWarehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  transitWarehouseId         Int?
+  transitWarehouse           Warehouse?          @relation("StockTransfer_transitWarehouse", fields: [transitWarehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockTransferLine_transfer StockTransferLine[] @relation("StockTransferLine_transfer")
+
+  @@index([sourceWarehouseId])
+  @@index([destinationWarehouseId])
+  @@index([transitWarehouseId])
+  @@map("stock_transfers")
+}
+
+model StockTransferLine {
+  id               Int     @id @default(autoincrement())
+  quantity         Decimal @db.Decimal(18, 4)
+  receivedQuantity Decimal @default(0) @db.Decimal(18, 4)
+
+  transferId                 Int
+  transfer                   StockTransfer   @relation("StockTransferLine_transfer", fields: [transferId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productId                  Int
+  product                    product         @relation("StockTransferLine_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lotId                      Int?
+  lot                        StockLot?       @relation("StockTransferLine_lot", fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockMovement_transferLine StockMovement[] @relation("StockMovement_transferLine")
+
+  @@index([transferId])
+  @@index([productId])
+  @@index([lotId])
+  @@map("stock_transfer_lines")
+}
+
+model StockCount {
+  id         Int      @id @default(autoincrement())
+  snapshotAt DateTime
+
+  documentId                 Int              @unique
+  document                   CommerceDocument @relation("StockCount_document", fields: [documentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  warehouseId                Int
+  warehouse                  Warehouse        @relation("StockCount_warehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockCountLine_count       StockCountLine[] @relation("StockCountLine_count")
+  stockAdjustment_stockCount StockAdjustment? @relation("StockAdjustment_stockCount")
+
+  @@index([warehouseId])
+  @@map("stock_counts")
+}
+
+model StockCountLine {
+  id               Int     @id @default(autoincrement())
+  expectedQuantity Decimal @db.Decimal(18, 4)
+  countedQuantity  Decimal @db.Decimal(18, 4)
+
+  countId   Int
+  count     StockCount @relation("StockCountLine_count", fields: [countId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productId Int
+  product   product    @relation("StockCountLine_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lotId     Int?
+  lot       StockLot?  @relation("StockCountLine_lot", fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([countId])
+  @@index([productId])
+  @@index([lotId])
+  @@map("stock_count_lines")
+}
+
+model StockAdjustment {
+  id     Int    @id @default(autoincrement())
+  reason String @db.VarChar(255)
+
+  documentId                     Int                   @unique
+  document                       CommerceDocument      @relation("StockAdjustment_document", fields: [documentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  warehouseId                    Int
+  warehouse                      Warehouse             @relation("StockAdjustment_warehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockCountId                   Int?                  @unique
+  stockCount                     StockCount?           @relation("StockAdjustment_stockCount", fields: [stockCountId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockAdjustmentLine_adjustment StockAdjustmentLine[] @relation("StockAdjustmentLine_adjustment")
+
+  @@index([warehouseId])
+  @@map("stock_adjustments")
+}
+
+model StockAdjustmentLine {
+  id             Int     @id @default(autoincrement())
+  quantityDelta  Decimal @db.Decimal(18, 4)
+  valueDeltaBase Decimal @db.Decimal(18, 2)
+
+  adjustmentId                 Int
+  adjustment                   StockAdjustment @relation("StockAdjustmentLine_adjustment", fields: [adjustmentId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  productId                    Int
+  product                      product         @relation("StockAdjustmentLine_product", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lotId                        Int?
+  lot                          StockLot?       @relation("StockAdjustmentLine_lot", fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  stockMovement_adjustmentLine StockMovement[] @relation("StockMovement_adjustmentLine")
+
+  @@index([adjustmentId])
+  @@index([productId])
+  @@index([lotId])
+  @@map("stock_adjustment_lines")
+}
+
+model StockReservation {
+  id           Int               @id @default(autoincrement())
+  baseQuantity Decimal           @db.Decimal(18, 4)
+  status       ReservationStatus @default(ACTIVE)
+  expiresAt    DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  orderLineId Int
+  orderLine   orderitem  @relation("StockReservation_orderLine", fields: [orderLineId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  warehouseId Int
+  warehouse   Warehouse  @relation("StockReservation_warehouse", fields: [warehouseId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lotId       Int?
+  lot         StockLot?  @relation("StockReservation_lot", fields: [lotId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([orderLineId])
+  @@index([warehouseId])
+  @@index([lotId])
+  @@map("stock_reservations")
+}

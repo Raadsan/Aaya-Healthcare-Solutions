@@ -1,0 +1,148 @@
+// auth module: users, roles, menus, permissions.
+
+model user {
+  id          Int       @id @default(autoincrement())
+  fullName    String
+  email       String    @unique
+  password    String
+  phone       String?
+  profileImage String?   @db.VarChar(2048)
+
+  roleId      Int
+  isActive    Boolean   @default(true)
+  isVerified  Boolean   @default(false)
+
+  lastLoginAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  role              role                 @relation(fields: [roleId], references: [id])
+  customer          customers?
+  deliveryProfile   delivery_driver?
+  notifications     notification[]
+  deliveryAssigned  delivery_assignment[]    @relation("DeliveryAssignedBy")
+  discounts         discount[]
+  activityLogs      activityLog[]
+
+  @@index([roleId])
+  @@index([isActive])
+}
+
+model role {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  isSystem    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roleMenuAccess roleMenuAccess[]
+  user           user[]
+}
+
+model menu {
+  id          Int           @id @default(autoincrement())
+  key         String        @unique
+  title       String
+  url         String?
+  icon        String?
+  imageUrl    String?       @db.VarChar(2048)
+  description String?
+  order       Int           @default(0)
+  isActive    Boolean       @default(true)
+  module      String        @default("ecommerce") @db.VarChar(40)
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  submenu        submenu[]
+  roleMenuAccess roleMenuAccess[]
+
+  @@index([isActive, order])
+  @@index([module, isActive, order])
+}
+
+model submenu {
+  id          Int      @id @default(autoincrement())
+  menuId      Int
+  key         String
+  title       String
+  url         String
+  description String?
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  menu              menu                @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  roleSubMenuAccess roleSubMenuAccess[]
+
+  @@unique([menuId, key])
+  @@index([menuId, isActive, order])
+}
+
+model roleMenuAccess {
+  id         Int      @id @default(autoincrement())
+  roleId     Int
+  menuId     Int
+
+  canView    Boolean  @default(false)
+  canCreate  Boolean  @default(false)
+  canUpdate  Boolean  @default(false)
+  canDelete  Boolean  @default(false)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  role              role                 @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  menu              menu                 @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  roleSubMenuAccess roleSubMenuAccess[]
+
+  @@unique([roleId, menuId])
+  @@index([menuId])
+}
+
+model roleSubMenuAccess {
+  id               Int      @id @default(autoincrement())
+  roleMenuAccessId Int
+  subMenuId        Int
+
+  canView          Boolean  @default(false)
+  canCreate        Boolean  @default(false)
+  canUpdate        Boolean  @default(false)
+  canDelete        Boolean  @default(false)
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  roleMenuAccess roleMenuAccess @relation(fields: [roleMenuAccessId], references: [id], onDelete: Cascade)
+  submenu        submenu        @relation(fields: [subMenuId], references: [id], onDelete: Cascade)
+
+  @@unique([roleMenuAccessId, subMenuId])
+  @@index([subMenuId])
+}
+
+model activityLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int?
+  actorName   String
+  actorEmail  String?
+  action      String   @db.VarChar(40)
+  description String   @db.Text
+  module      String   @db.VarChar(40)
+  entityType  String?  @db.VarChar(80)
+  entityId    Int?
+  createdAt   DateTime @default(now())
+
+  user user? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([module])
+  @@index([userId])
+  @@map("activity_logs")
+}
+
+
