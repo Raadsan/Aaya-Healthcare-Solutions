@@ -54,4 +54,25 @@ export const updateProfileSchema = z.object({
   query: z.object({}).passthrough(),
 });
 
+const emailField = z.string().trim().email("Enter a valid email").transform((value) => value.toLowerCase());
+const codeField = z.string().trim().regex(/^[0-9]{6}$/, "Enter the 6-digit code");
+
+export const forgotPasswordSchema = z.object({
+  body: z.object({ email: emailField }),
+  params: z.object({}).passthrough(),
+  query: z.object({}).passthrough(),
+});
+
+export const verifyResetCodeSchema = z.object({
+  body: z.object({ email: emailField, code: codeField }),
+  params: z.object({}).passthrough(),
+  query: z.object({}).passthrough(),
+});
+
+export const resetPasswordSchema = z.object({
+  body: z.object({ email: emailField, code: codeField, password: passwordSchema }),
+  params: z.object({}).passthrough(),
+  query: z.object({}).passthrough(),
+});
+
 export { passwordSchema };

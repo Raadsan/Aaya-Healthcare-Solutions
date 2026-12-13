@@ -28,7 +28,7 @@ const router = Router();
 
 router.use(authenticate);
 
-const view = requireMenuPermission(MENU_KEYS.CATEGORIES, "view");
+const view = requireMenuPermission(MENU_KEYS.CATEGORIES, "view", { allowCustomer: true });
 const create = requireMenuPermission(MENU_KEYS.CATEGORIES, "create");
 const update = requireMenuPermission(MENU_KEYS.CATEGORIES, "update");
 const remove = requireMenuPermission(MENU_KEYS.CATEGORIES, "delete");

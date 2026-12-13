@@ -43,6 +43,7 @@ export const listProductsSchema = requestSchema({
     isActive: booleanQuery,
     isFeatured: booleanQuery,
     onSale: booleanQuery,
+    sort: z.enum(["newest", "top", "price_asc", "price_desc"]).optional(),
   }),
 });
 

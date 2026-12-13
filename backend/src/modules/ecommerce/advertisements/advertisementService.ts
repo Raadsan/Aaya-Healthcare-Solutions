@@ -27,7 +27,7 @@ export async function createAd(body) {
   assertDateWindow(body.startAt, body.endAt);
   return prisma.advertisement.create({
     data: {
-      title: body.title,
+      title: body.title ?? '',
       imageUrl: body.imageUrl,
       url: body.url ?? null,
       startAt: body.startAt,

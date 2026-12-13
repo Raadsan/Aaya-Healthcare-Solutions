@@ -1,24 +1,56 @@
 import 'package:flutter/material.dart';
-import 'core/constants/app_constants.dart';
-import 'core/theme/app_theme.dart';
-import 'features/auth/presentation/screens/login_screen.dart';
+import 'package:provider/provider.dart';
 
-void main() {
+import 'package:ecommerce/core/di/app_graph.dart';
+import 'package:ecommerce/core/theme/app_colors.dart';
+import 'package:ecommerce/core/network/realtime_client.dart';
+import 'package:ecommerce/core/storage/local_storage.dart';
+import 'package:ecommerce/core/theme/app_theme.dart';
+import 'package:ecommerce/features/auth/presentation/view_models/auth_provider.dart';
+import 'package:ecommerce/features/cart/presentation/view_models/cart_provider.dart';
+import 'package:ecommerce/features/navigation/presentation/screens/splash_screen.dart';
+import 'package:ecommerce/features/notifications/presentation/view_models/notification_provider.dart';
+import 'package:ecommerce/features/profile/presentation/view_models/app_provider.dart';
+import 'package:ecommerce/features/wishlist/presentation/view_models/wishlist_provider.dart';
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // App entry point and dependency injection setup
-  runApp(const EcommerceApp());
+  await LocalStorage.init();
+  final graph = AppGraph();
+  final auth = AuthProvider(graph.auth);
+  final realtime = RealtimeClient(graph)..bind(auth);
+  runApp(AayaApp(graph: graph, auth: auth, realtime: realtime));
 }
 
-class EcommerceApp extends StatelessWidget {
-  const EcommerceApp({super.key});
+class AayaApp extends StatelessWidget {
+  const AayaApp({super.key, required this.graph, required this.auth, required this.realtime});
+
+  final AppGraph graph;
+  final AuthProvider auth;
+  final RealtimeClient realtime;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConstants.appName,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      home: const LoginScreen(),
+    return MultiProvider(
+      providers: [
+        Provider<AppGraph>.value(value: graph),
+        ChangeNotifierProvider<RealtimeClient>.value(value: realtime),
+        ChangeNotifierProvider(create: (_) => AppProvider(graph.settings)),
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider(create: (_) => CartProvider(graph.cart)),
+        ChangeNotifierProvider(create: (_) => WishlistProvider(graph.wishlist)),
+        ChangeNotifierProvider(create: (_) => NotificationProvider(graph.notifications)),
+      ],
+      child: Consumer<AppProvider>(
+        builder: (context, app, _) => MaterialApp(
+          title: AppColors.companyName,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: app.themeMode,
+          home: const SplashScreen(),
+        ),
+      ),
     );
   }
 }

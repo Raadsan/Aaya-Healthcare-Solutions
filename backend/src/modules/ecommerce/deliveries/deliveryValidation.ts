@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DELIVERY_STATUSES } from "../../../shared/constants.ts";
-import { formBoolean, formDate, formNumber, optionalText } from "../../../shared/formFields.ts";
+import { formBoolean, formDecimal, formDate, formNumber, optionalText } from "../../../shared/formFields.ts";
 import { booleanQuery, idParam, pagingQuery, requestSchema } from "../../../shared/schemas.ts";
 
 const driverFields = {
@@ -61,6 +61,43 @@ export const updateAssignmentSchema = requestSchema({
     status: z.enum(DELIVERY_STATUSES),
     notes: optionalText(2000),
     failureReason: optionalText(2000),
+  }),
+  params: idParam,
+});
+
+export const deliveryOptionsSchema = requestSchema({
+  query: z.object({
+    district: optionalText(128),
+    city: optionalText(128),
+  }),
+});
+
+export const updateDeliverySetupSchema = requestSchema({
+  body: z.object({
+    pickupEnabled: formBoolean,
+    pickupPrice: formDecimal({ min: 0 }),
+    outsideTitle: z.string().trim().min(2).max(160),
+    outsideMessage: z.string().trim().min(2).max(280),
+  }),
+});
+
+const zoneBody = {
+  name: z.string().trim().min(2).max(128),
+  kind: z.enum(["district", "region"]),
+  price: formDecimal({ min: 0, required: true }),
+  isActive: formBoolean,
+};
+
+export const createZoneSchema = requestSchema({
+  body: z.object(zoneBody),
+});
+
+export const updateZoneSchema = requestSchema({
+  body: z.object({
+    name: z.string().trim().min(2).max(128).optional(),
+    kind: z.enum(["district", "region"]).optional(),
+    price: formDecimal({ min: 0 }),
+    isActive: formBoolean,
   }),
   params: idParam,
 });

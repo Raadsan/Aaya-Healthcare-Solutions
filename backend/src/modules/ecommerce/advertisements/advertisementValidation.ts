@@ -3,7 +3,7 @@ import { formBoolean, formDate, optionalText } from "../../../shared/formFields.
 import { booleanQuery, idParam, pagingQuery, requestSchema } from "../../../shared/schemas.ts";
 
 const adFields = {
-  title: z.string().trim().min(2).max(160),
+  title: optionalText(160),
   imageUrl: z.string().trim().min(1).max(2048),
   url: optionalText(2048),
   startAt: formDate({ required: true }),

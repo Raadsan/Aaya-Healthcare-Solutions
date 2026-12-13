@@ -77,6 +77,33 @@ function withWarehouseStock(product, available) {
   return { ...product, stockQuantity: available, warehouseStock: available };
 }
 
+async function ratingsByProduct(ids) {
+  if (!ids.length) return new Map();
+  const rows = await prisma.review.groupBy({
+    by: ["productId"],
+    where: { productId: { in: ids }, isApproved: true },
+    _avg: { rating: true },
+    _count: { _all: true },
+  });
+  return new Map(
+    rows.map((row) => [
+      row.productId,
+      { ratingAverage: Math.round((row._avg.rating ?? 0) * 10) / 10, ratingCount: row._count._all },
+    ]),
+  );
+}
+
+function withRating(product, ratings) {
+  return { ...product, ...(ratings.get(product.id) ?? { ratingAverage: 0, ratingCount: 0 }) };
+}
+
+function productOrder(sort) {
+  if (sort === "top") return [{ orderItems: { _count: "desc" as const } }, { id: "desc" as const }];
+  if (sort === "price_asc") return [{ price: "asc" as const }, { id: "desc" as const }];
+  if (sort === "price_desc") return [{ price: "desc" as const }, { id: "desc" as const }];
+  return [{ createdAt: "desc" as const }, { id: "desc" as const }];
+}
+
 export async function listProducts(query) {
   const search = query.search?.trim();
   const where = {
@@ -84,7 +111,8 @@ export async function listProducts(query) {
     ...(query.subcategoryId ? { subcategoryId: query.subcategoryId } : {}),
     ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
     ...(query.isFeatured !== undefined ? { isFeatured: query.isFeatured } : {}),
-    ...(query.onSale ? { discountValue: { gt: 0 } } : {}),
+    ...(query.onSale === true ? { discountValue: { gt: 0 } } : {}),
+    ...(query.onSale === false ? { discountValue: { lte: 0 } } : {}),
     ...(search
       ? {
           OR: [
@@ -100,15 +128,16 @@ export async function listProducts(query) {
     prisma.product.findMany({
       where,
       include: promotionInclude(),
-      orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
+      orderBy: productOrder(query.sort) as any,
       skip: (query.page - 1) * query.limit,
       take: query.limit,
     }),
     prisma.product.count({ where }),
   ]);
-  const stock = await warehouseStockByProduct(items.map((item) => item.id));
+  const ids = items.map((item) => item.id);
+  const [stock, ratings] = await Promise.all([warehouseStockByProduct(ids), ratingsByProduct(ids)]);
   return {
-    items: items.map((item) => withWarehouseStock(item, stock.get(item.id) || 0)),
+    items: items.map((item) => withRating(withWarehouseStock(item, stock.get(item.id) || 0), ratings)),
     meta: buildMeta(query.page, query.limit, total),
   };
 }
@@ -127,8 +156,11 @@ export async function getProduct(id) {
     },
   });
   if (!product) throw new ApiError(404, "Product not found");
-  const stock = await warehouseStockByProduct([product.id]);
-  return withWarehouseStock(product, stock.get(product.id) || 0);
+  const [stock, ratings] = await Promise.all([
+    warehouseStockByProduct([product.id]),
+    ratingsByProduct([product.id]),
+  ]);
+  return withRating(withWarehouseStock(product, stock.get(product.id) || 0), ratings);
 }
 
 export async function createProduct(body, gallery = []) {

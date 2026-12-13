@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ORDER_SOURCES, PAYMENT_METHODS, RECORD_STATUSES } from "../../../shared/constants.ts";
+import { DELIVERY_METHODS, ORDER_SOURCES, PAYMENT_METHODS, RECORD_STATUSES } from "../../../shared/constants.ts";
 import { formDecimal, formNumber, optionalText } from "../../../shared/formFields.ts";
 import { idParam, pagingQuery, requestSchema } from "../../../shared/schemas.ts";
 
@@ -16,6 +16,10 @@ export const placeOrderSchema = requestSchema({
   body: z.object({
     addressId: formNumber({ min: 1, required: true }),
     note: optionalText(2000),
+    deliveryMethod: z.enum(DELIVERY_METHODS).optional(),
+    paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+    zoneId: formNumber({ min: 1 }),
+    itemIds: z.array(z.coerce.number().int().positive()).optional(),
     source: z.enum(ORDER_SOURCES).optional(),
     requestId: formNumber({ min: 1 }),
     discountCode: optionalText(40),

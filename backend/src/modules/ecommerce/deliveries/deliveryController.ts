@@ -1,10 +1,37 @@
 import { asyncHandler } from "../../../shared/asyncHandler.ts";
 import { sendSuccess } from "../../../shared/response.ts";
 import * as deliveryService from "./deliveryService.ts";
+import * as deliverySetup from "./deliverySetupService.ts";
 
 function actorFrom(req) {
   return { userId: req.user.id, role: req.user.role };
 }
+
+export const quoteOptions = asyncHandler(async (req, res) => {
+  const quote = await deliverySetup.quoteDelivery(req.validated.query);
+  return sendSuccess(res, "Delivery options", quote);
+});
+
+export const getSetup = asyncHandler(async (_req, res) => {
+  return sendSuccess(res, "Delivery setup", await deliverySetup.getSetup());
+});
+
+export const updateSetup = asyncHandler(async (req, res) => {
+  return sendSuccess(res, "Delivery setup saved", await deliverySetup.updateSetup(req.validated.body));
+});
+
+export const createZone = asyncHandler(async (req, res) => {
+  return sendSuccess(res, "Delivery place added", await deliverySetup.createZone(req.validated.body), 201);
+});
+
+export const updateZone = asyncHandler(async (req, res) => {
+  return sendSuccess(res, "Delivery place updated", await deliverySetup.updateZone(req.validated.params.id, req.validated.body));
+});
+
+export const deleteZone = asyncHandler(async (req, res) => {
+  await deliverySetup.deleteZone(req.validated.params.id);
+  return sendSuccess(res, "Delivery place removed");
+});
 
 export const listDrivers = asyncHandler(async (req, res) => {
   const result = await deliveryService.listDrivers(req.validated.query);

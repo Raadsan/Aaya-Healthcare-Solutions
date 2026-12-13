@@ -267,6 +267,35 @@ model wishlistitem {
   @@index([productId])
 }
 
+model delivery_setting {
+  id             Int      @id @default(1)
+  pickupEnabled  Boolean  @default(true)
+  pickupPrice    Float    @default(0)
+  outsideTitle   String   @default("Adminka ayaa idin la soo hadlayaa") @db.VarChar(160)
+  outsideMessage String   @default("Goobtan home delivery looma diyaariyo. Waan kula soo xiriiri doonaa.") @db.VarChar(280)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  zones          delivery_zone[]
+
+  @@map("delivery_settings")
+}
+
+model delivery_zone {
+  id        Int               @id @default(autoincrement())
+  settingId Int               @default(1)
+  name      String            @db.VarChar(128)
+  kind      String            @db.VarChar(16)
+  price     Float             @default(0)
+  isActive  Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  setting   delivery_setting  @relation(fields: [settingId], references: [id], onDelete: Cascade)
+
+  @@unique([settingId, kind, name])
+  @@index([isActive])
+  @@map("delivery_zones")
+}
+
 model address {
   id         Int       @id @default(autoincrement())
   customerId Int
@@ -316,6 +345,9 @@ model order {
   taxAmount      Float       @default(0)
   total          Float       @default(0)
   note           String?     @db.Text
+  deliveryMethod String?     @db.VarChar(16)
+  deliveryFee    Float       @default(0)
+  deliveryZone   String?     @db.VarChar(128)
   rating         Int?
   ratingComment  String?     @db.Text
   ratedAt        DateTime?

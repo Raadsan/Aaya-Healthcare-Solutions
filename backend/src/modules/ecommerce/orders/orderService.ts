@@ -6,6 +6,7 @@ import { buildMeta } from "../../../shared/pagination.ts";
 import { applyOrderInventory, reserveOrderItems } from "../../inventory/commerceStock.ts";
 import { TX } from "../../inventory/shared.ts";
 import { present as presentSettings, getSettings } from "../settings/settingService.ts";
+import { activeZone, quoteDelivery } from "../deliveries/deliverySetupService.ts";
 import { activeWindow, money } from "../products/productFlags.ts";
 import { publishOrder } from "../realtime/orderEvents.ts";
 
@@ -115,13 +116,35 @@ export async function placeOrder(customerId, body) {
     requestId = request.id;
   }
 
+  const method = body.deliveryMethod || "home";
+  const quote = await quoteDelivery();
+  let deliveryFee = 0;
+  let deliveryZone = null;
+  if (method === "home") {
+    const zone = await activeZone(body.zoneId);
+    if (!zone) throw new ApiError(400, "Choose a delivery district");
+    deliveryFee = money(zone.price);
+    deliveryZone = zone.name;
+  } else if (method === "pickup") {
+    if (!quote.pickup.enabled) throw new ApiError(400, "Store pickup is not available");
+    deliveryFee = quote.pickup.price;
+  } else if (method === "contact") {
+    if (!String(body.note || "").trim()) throw new ApiError(400, "Write a note so we can contact you");
+  } else {
+    throw new ApiError(400, "Choose a delivery method");
+  }
+
+  const selectedIds = Array.isArray(body.itemIds) && body.itemIds.length ? new Set(body.itemIds.map(Number)) : null;
+  const sourceItems = selectedIds ? cart.items.filter((item) => selectedIds.has(item.id)) : cart.items;
+  if (!sourceItems.length) throw new ApiError(400, "Choose at least one product");
+
   const placed = await prisma.$transaction(async (tx) => {
     let subtotal = 0;
     let discountAmount = 0;
     let taxAmount = 0;
     const lines = [];
 
-    for (const item of cart.items) {
+    for (const item of sourceItems) {
       const product = await tx.product.findUnique({ where: { id: item.productId } });
       if (!product || !product.isActive) throw new ApiError(400, "A cart product is no longer available");
 
@@ -218,10 +241,14 @@ export async function placeOrder(customerId, body) {
         requestId,
         source,
         status: "pending",
+        paymentMethod: body.paymentMethod || "cash",
         subtotal,
         discountAmount,
         taxAmount,
-        total: money(Math.max(0, subtotal - discountAmount + taxAmount)),
+        deliveryMethod: method,
+        deliveryFee,
+        deliveryZone,
+        total: money(Math.max(0, subtotal - discountAmount + taxAmount + deliveryFee)),
         note: body.note ?? null,
         items: { create: lines },
       },
@@ -249,7 +276,9 @@ export async function placeOrder(customerId, body) {
       });
     }
 
-    await tx.cartitem.deleteMany({ where: { cartId: cart.id } });
+    await tx.cartitem.deleteMany({
+      where: selectedIds ? { cartId: cart.id, id: { in: [...selectedIds] } } : { cartId: cart.id },
+    });
     await reserveOrderItems(tx, order.items);
     return order;
   }, TX);

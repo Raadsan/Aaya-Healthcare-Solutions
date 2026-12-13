@@ -10,7 +10,7 @@ import { adIdSchema, createAdSchema, listAdsSchema, updateAdSchema } from "./adv
 const router = Router();
 
 router.use(authenticate);
-router.get("/", requireMenuPermission(MENU_KEYS.ADVERTISEMENTS, "view"), validate(listAdsSchema), listAds);
+router.get("/", requireMenuPermission(MENU_KEYS.ADVERTISEMENTS, "view", { allowCustomer: true }), validate(listAdsSchema), listAds);
 router.post(
   "/",
   requireMenuPermission(MENU_KEYS.ADVERTISEMENTS, "create"),
