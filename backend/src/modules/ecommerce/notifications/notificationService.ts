@@ -1,7 +1,17 @@
 import prisma from "../../../../db/prisma.ts";
 import { ApiError } from "../../../shared/ApiError.ts";
+import { CUSTOMER_ROLE } from "../../../shared/constants.ts";
+import { sendPushToUsers } from "../../../shared/fcm.ts";
 import { buildMeta } from "../../../shared/pagination.ts";
 import { emitToUser } from "../realtime/socket.ts";
+
+export async function customerUserIds() {
+  const users = await prisma.user.findMany({
+    where: { isActive: true, role: { name: CUSTOMER_ROLE, isActive: true } },
+    select: { id: true },
+  });
+  return users.map((user) => user.id);
+}
 
 export async function usersWithMenu(menuKey) {
   return prisma.user.findMany({
@@ -36,6 +46,16 @@ export async function notifyUsers(userIds, data) {
     created.push(notification);
     emitToUser(userId, "notification:new", notification);
   }
+  sendPushToUsers(ids, {
+    title: data.title,
+    body: data.message,
+    data: {
+      type: String(data.type ?? "notification"),
+      menuKey: String(data.menuKey ?? ""),
+      entityType: String(data.entityType ?? ""),
+      entityId: data.entityId != null ? String(data.entityId) : "",
+    },
+  }).catch((error) => console.error("FCM send failed", error));
   return created;
 }
 
@@ -62,6 +82,8 @@ export async function markRead(userId, id) {
   if (!existing) throw new ApiError(404, "Notification not found");
   return prisma.notification.update({ where: { id }, data: { isRead: true } });
 }
+
+export { saveDeviceToken } from "../../../shared/fcm.ts";
 
 export async function markAllRead(userId) {
   const result = await prisma.notification.updateMany({

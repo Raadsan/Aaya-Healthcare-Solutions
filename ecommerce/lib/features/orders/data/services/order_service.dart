@@ -16,19 +16,21 @@ class OrderService {
   static Future<Order> get(int id) async => Order.fromJson((await _api.get('/orders/$id')).map);
 
   static Future<Order> place({
-    required int addressId,
+    int? addressId,
     String? note,
     String? discountCode,
     String deliveryMethod = 'home',
-    String paymentMethod = 'waafi',
+    String paymentMethod = 'evc',
+    String? payerPhone,
     int? zoneId,
     List<int> itemIds = const [],
   }) async =>
       Order.fromJson((await _api.post('/orders', body: {
-        'addressId': addressId,
+        if (addressId != null) 'addressId': addressId,
         'note': note ?? '',
         'deliveryMethod': deliveryMethod,
         'paymentMethod': paymentMethod,
+        if (payerPhone != null && payerPhone.isNotEmpty) 'payerPhone': payerPhone,
         if (zoneId != null) 'zoneId': zoneId,
         if (itemIds.isNotEmpty) 'itemIds': itemIds,
         if (discountCode != null && discountCode.isNotEmpty) 'discountCode': discountCode,

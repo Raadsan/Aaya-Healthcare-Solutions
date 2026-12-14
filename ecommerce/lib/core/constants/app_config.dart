@@ -32,4 +32,25 @@ class AppConfig {
   }
 
   static const String currency = '\$';
+
+  /// Android/web Apple login (Services ID). Override:
+  ///   --dart-define=APPLE_SERVICE_ID=com.your.bundle.signin
+  static const String appleServiceId = String.fromEnvironment(
+    'APPLE_SERVICE_ID',
+    defaultValue: 'com.raadsan.aayahealthcare.signin',
+  );
+
+  /// Firebase Google Web client ID (needed so Android returns an idToken).
+  static const String googleWebClientId = String.fromEnvironment(
+    'GOOGLE_WEB_CLIENT_ID',
+    defaultValue: '931956385630-9fn8qs6hsbf3pem0a8vrchfplmjb4m66.apps.googleusercontent.com',
+  );
+
+  /// HTTPS return URL registered on the Apple Services ID.
+  static const String appleRedirectUri = String.fromEnvironment(
+    'APPLE_REDIRECT_URI',
+    defaultValue: 'https://aayahealthcaresolutions.com/auth/apple/callback',
+  );
+
+  static const String fcmChannelId = 'aaya_notifications';
 }

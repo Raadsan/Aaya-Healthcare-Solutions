@@ -20,4 +20,18 @@ class AuthUseCases {
   Future<String> forgotPassword(String email) => AuthService.forgotPassword(email);
   Future<void> verifyResetCode(String email, String code) => AuthService.verifyResetCode(email, code);
   Future<void> resetPassword(String email, String code, String password) => AuthService.resetPassword(email, code, password);
+
+  Future<Map<String, dynamic>> googleLogin({
+    required String email,
+    String? name,
+    String? image,
+    String? googleId,
+    String? phone,
+  }) =>
+      AuthService.googleLogin(email: email, name: name, image: image, googleId: googleId, phone: phone);
+
+  Future<Map<String, dynamic>> appleLogin({required String email, String? name, String? appleId}) =>
+      AuthService.appleLogin(email: email, name: name, appleId: appleId);
+
+  Future<void> deleteAccount() => AuthService.deleteAccount();
 }

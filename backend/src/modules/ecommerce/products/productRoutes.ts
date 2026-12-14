@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { MENU_KEYS } from "../../../shared/permissions.ts";
-import { authenticate } from "../../../middleware/authMiddleware.ts";
+import { authenticate, optionalAuthenticate } from "../../../middleware/authMiddleware.ts";
 import { requireMenuPermission } from "../../../middleware/permissionMiddleware.ts";
 import { validate } from "../../../middleware/validateMiddleware.ts";
 import { keepCurrentBodyOnImage, uploadProductImages } from "../../../utils/multer.ts";
@@ -29,9 +29,9 @@ import {
 
 const router = Router();
 
-router.get("/", validate(listProductsSchema), listProducts);
+router.get("/", optionalAuthenticate, validate(listProductsSchema), listProducts);
 router.get("/:id/reviews", validate(productReviewsSchema), listProductReviews);
-router.get("/:id", validate(productIdSchema), getProduct);
+router.get("/:id", optionalAuthenticate, validate(productIdSchema), getProduct);
 
 router.use(authenticate);
 

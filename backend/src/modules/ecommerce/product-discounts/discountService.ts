@@ -1,11 +1,13 @@
 import prisma from "../../../../db/prisma.ts";
 import { ApiError } from "../../../shared/ApiError.ts";
 import { buildMeta } from "../../../shared/pagination.ts";
+import { MENU_KEYS } from "../../../shared/permissions.ts";
+import { customerUserIds, notifyUsers } from "../notifications/notificationService.ts";
 import { activeWindow, assertDateWindow, syncProductPromotion } from "../products/productFlags.ts";
 
 const include = {
   product: { select: { id: true, name: true, slug: true, imageUrl: true, price: true } },
-  customer: { select: { id: true, name: true, phone: true, email: true, customerCode: true } },
+  customer: { select: { id: true, userId: true, name: true, phone: true, email: true, customerCode: true } },
 };
 
 export async function listDiscounts(query) {
@@ -54,7 +56,27 @@ export async function createDiscount(body) {
     include,
   });
   await syncProductPromotion(body.productId);
+  await notifyDiscount(discount);
   return discount;
+}
+
+async function notifyDiscount(discount) {
+  const productName = discount.product?.name || "a product";
+  const percent = Number(discount.percent || 0);
+  const payload = {
+    title: percent ? `${percent}% off ${productName}` : `Discount on ${productName}`,
+    message: `A new discount is available on ${productName}.`,
+    type: "discount",
+    menuKey: MENU_KEYS.PRODUCTS,
+    entityType: "product",
+    entityId: discount.productId,
+  };
+  if (discount.targetType === "individual") {
+    const userId = discount.customer?.userId;
+    if (userId) await notifyUsers([userId], payload);
+    return;
+  }
+  await notifyUsers(await customerUserIds(), payload);
 }
 
 export async function updateDiscount(id, body) {
@@ -77,6 +99,7 @@ export async function updateDiscount(id, body) {
     include,
   });
   await syncProductPromotion(existing.productId);
+  if (discount.isActive) await notifyDiscount(discount);
   return discount;
 }
 

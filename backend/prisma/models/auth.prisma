@@ -16,10 +16,14 @@ model user {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
+  googleId String? @unique @db.VarChar(128)
+  appleId  String? @unique @db.VarChar(128)
+
   role              role                 @relation(fields: [roleId], references: [id])
   customer          customers?
   deliveryProfile   delivery_driver?
   notifications     notification[]
+  deviceTokens      deviceToken[]
   deliveryAssigned  delivery_assignment[]    @relation("DeliveryAssignedBy")
   discounts         discount[]
   activityLogs      activityLog[]
@@ -143,6 +147,17 @@ model activityLog {
   @@index([module])
   @@index([userId])
   @@map("activity_logs")
+}
+
+model deviceToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique @db.VarChar(512)
+  userId    Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      user?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
 }
 
 

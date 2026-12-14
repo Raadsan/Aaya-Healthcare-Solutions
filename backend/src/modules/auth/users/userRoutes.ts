@@ -4,10 +4,15 @@ import { authenticate } from "../../../middleware/authMiddleware.ts";
 import { requireSubmenuPermission } from "../../../middleware/permissionMiddleware.ts";
 import { validate } from "../../../middleware/validateMiddleware.ts";
 import { keepCurrentBodyOnImage, uploadSingle } from "../../../utils/multer.ts";
+import { appleLogin, googleLogin } from "../auth/authController.ts";
+import { appleLoginSchema, googleLoginSchema } from "../auth/authValidation.ts";
 import { createUser, deleteUser, getUser, listUsers, updateUser } from "./userController.ts";
 import { createUserSchema, listUsersSchema, updateUserSchema, userIdSchema } from "./userValidation.ts";
 
 const router = Router();
+
+router.post("/google-login", validate(googleLoginSchema), googleLogin);
+router.post("/apple-login", validate(appleLoginSchema), appleLogin);
 
 router.use(authenticate);
 

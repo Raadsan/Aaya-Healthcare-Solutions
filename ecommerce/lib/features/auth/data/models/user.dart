@@ -10,6 +10,7 @@ class AppUser {
     required this.roleName,
     this.customerId,
     this.customerCode,
+    this.isActive = true,
   });
 
   final int id;
@@ -20,6 +21,7 @@ class AppUser {
   final String roleName;
   final int? customerId;
   final String? customerCode;
+  final bool isActive;
 
   static const customerRole = 'Customer';
   static const deliveryRole = 'Delivery';
@@ -56,6 +58,7 @@ class AppUser {
       roleName: asString(role['name'] ?? json['roleName']),
       customerId: asIntOrNull(json['customerId']),
       customerCode: asStringOrNull(json['customerCode']),
+      isActive: asBool(json['isActive'], true),
     );
   }
 
@@ -68,9 +71,10 @@ class AppUser {
         'roleName': roleName,
         'customerId': customerId,
         'customerCode': customerCode,
+        'isActive': isActive,
       };
 
-  AppUser copyWith({String? fullName, String? phone, String? profileImage}) => AppUser(
+  AppUser copyWith({String? fullName, String? phone, String? profileImage, bool? isActive}) => AppUser(
         id: id,
         fullName: fullName ?? this.fullName,
         email: email,
@@ -79,5 +83,6 @@ class AppUser {
         roleName: roleName,
         customerId: customerId,
         customerCode: customerCode,
+        isActive: isActive ?? this.isActive,
       );
 }

@@ -124,8 +124,8 @@ class _CustomerShellState extends State<CustomerShell> {
               onDestinationSelected: _select,
               labelType: NavigationRailLabelType.all,
               indicatorColor: AppColors.primaryLight,
-              selectedIconTheme: IconThemeData(color: AppColors.secondary),
-              selectedLabelTextStyle: TextStyle(fontFamily: AppFonts.family, fontStyle: FontStyle.normal, fontSize: 14, color: AppColors.secondary, fontWeight: FontWeight.w600),
+              selectedIconTheme: IconThemeData(color: AppColors.primary),
+              selectedLabelTextStyle: TextStyle(fontFamily: AppFonts.family, fontStyle: FontStyle.normal, fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.w600),
               trailing: Expanded(
                 child: Align(
                   alignment: Alignment.bottomCenter,
@@ -209,7 +209,7 @@ class _GlassNavBar extends StatelessWidget {
                   height: 64,
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.82),
+                    color: Color(0xfff9ecd3).withValues(alpha: isDark ? 0.16 : 0.82),
                     borderRadius: BorderRadius.circular(40),
                     border: Border.all(color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.7)),
                   ),
@@ -276,7 +276,7 @@ class _NavChip extends StatelessWidget {
   }
 }
 
-class _CreateButton extends StatelessWidget {
+class _CreateButton extends StatelessWidget { 
   const _CreateButton({required this.onPressed});
 
   final VoidCallback onPressed;
@@ -284,7 +284,7 @@ class _CreateButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.primary,
+      color: Color(0xfff9ecd3),
       shape: const CircleBorder(),
       elevation: 4,
       shadowColor: AppColors.primary.withValues(alpha: 0.35),
@@ -294,7 +294,7 @@ class _CreateButton extends StatelessWidget {
         child: const SizedBox(
           width: 58,
           height: 58,
-          child: Icon(Icons.add, color: AppColors.white, size: 30),
+          child: Icon(Icons.add, color: AppColors.primary, size: 30),
         ),
       ),
     );

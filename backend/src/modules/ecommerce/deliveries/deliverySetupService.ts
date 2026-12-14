@@ -6,6 +6,13 @@ const defaults = {
   id: 1,
   pickupEnabled: true,
   pickupPrice: 0,
+  pickupTitle: "Store Pickup",
+  pickupMessage: "Collect from the store. No district needed.",
+  homeEnabled: true,
+  homePrice: 0,
+  homeTitle: "Home Delivery",
+  homeMessage: "Choose the district you want delivered to",
+  outsideEnabled: true,
   outsideTitle: "Adminka ayaa idin la soo hadlayaa",
   outsideMessage: "Goobtan home delivery looma diyaariyo. Waan kula soo xiriiri doonaa.",
 };
@@ -25,13 +32,22 @@ function presentZone(zone) {
 }
 
 function present(setting) {
+  const zones = (setting.zones || []).map(presentZone);
+  const homePrice = money(setting.homePrice) || Math.max(0, ...zones.map((zone) => zone.price), 0);
   return {
     pickupEnabled: setting.pickupEnabled,
     pickupPrice: money(setting.pickupPrice),
     pickupFree: money(setting.pickupPrice) <= 0,
+    pickupTitle: setting.pickupTitle || defaults.pickupTitle,
+    pickupMessage: setting.pickupMessage || defaults.pickupMessage,
+    homeEnabled: setting.homeEnabled !== false,
+    homePrice,
+    homeTitle: setting.homeTitle || defaults.homeTitle,
+    homeMessage: setting.homeMessage || defaults.homeMessage,
+    outsideEnabled: setting.outsideEnabled !== false,
     outsideTitle: setting.outsideTitle,
     outsideMessage: setting.outsideMessage,
-    zones: (setting.zones || []).map(presentZone),
+    zones: zones.map((zone) => ({ ...zone, price: homePrice })),
   };
 }
 
@@ -53,11 +69,21 @@ export async function getSetup() {
 
 export async function updateSetup(body) {
   await ensureSetting();
+  if (body.homePrice !== undefined) {
+    await prisma.delivery_zone.updateMany({ where: { settingId: 1 }, data: { price: money(body.homePrice) } });
+  }
   const updated = await prisma.delivery_setting.update({
     where: { id: 1 },
     data: {
       ...(body.pickupEnabled !== undefined ? { pickupEnabled: body.pickupEnabled } : {}),
       ...(body.pickupPrice !== undefined ? { pickupPrice: money(body.pickupPrice) } : {}),
+      ...(body.pickupTitle !== undefined ? { pickupTitle: body.pickupTitle.trim() } : {}),
+      ...(body.pickupMessage !== undefined ? { pickupMessage: body.pickupMessage.trim() } : {}),
+      ...(body.homeEnabled !== undefined ? { homeEnabled: body.homeEnabled } : {}),
+      ...(body.homePrice !== undefined ? { homePrice: money(body.homePrice) } : {}),
+      ...(body.homeTitle !== undefined ? { homeTitle: body.homeTitle.trim() } : {}),
+      ...(body.homeMessage !== undefined ? { homeMessage: body.homeMessage.trim() } : {}),
+      ...(body.outsideEnabled !== undefined ? { outsideEnabled: body.outsideEnabled } : {}),
       ...(body.outsideTitle !== undefined ? { outsideTitle: body.outsideTitle.trim() } : {}),
       ...(body.outsideMessage !== undefined ? { outsideMessage: body.outsideMessage.trim() } : {}),
     },
@@ -69,7 +95,7 @@ export async function updateSetup(body) {
 export async function createZone(body) {
   await ensureSetting();
   const name = body.name.trim();
-  const kind = body.kind;
+  const kind = body.kind || "district";
   const existing = await prisma.delivery_zone.findFirst({
     where: { settingId: 1, kind, name },
   });
@@ -79,7 +105,7 @@ export async function createZone(body) {
       settingId: 1,
       name,
       kind,
-      price: money(body.price),
+      price: money(body.price ?? 0),
       isActive: body.isActive !== false,
     },
   });
@@ -131,18 +157,27 @@ export async function activeZone(id) {
 
 export async function quoteDelivery() {
   const setting = await ensureSetting();
-  const zones = setting.zones.filter((zone) => zone.isActive).map(presentZone);
+  const presented = present(setting);
   return {
-    zones,
+    zones: presented.homeEnabled ? presented.zones.filter((zone) => zone.isActive) : [],
+    home: {
+      enabled: presented.homeEnabled && presented.zones.some((zone) => zone.isActive),
+      price: presented.homePrice,
+      title: presented.homeTitle,
+      message: presented.homeMessage,
+    },
     pickup: {
-      enabled: setting.pickupEnabled,
-      price: money(setting.pickupPrice),
-      free: money(setting.pickupPrice) <= 0,
-      label: "Store Pickup",
+      enabled: presented.pickupEnabled,
+      price: presented.pickupPrice,
+      free: presented.pickupFree,
+      label: presented.pickupTitle,
+      title: presented.pickupTitle,
+      message: presented.pickupMessage,
     },
     outside: {
-      title: setting.outsideTitle,
-      message: setting.outsideMessage,
+      enabled: presented.outsideEnabled,
+      title: presented.outsideTitle,
+      message: presented.outsideMessage,
     },
   };
 }

@@ -171,6 +171,40 @@ class ThemeModeTile extends StatelessWidget {
   }
 }
 
+class DeleteAccountTile extends StatelessWidget {
+  const DeleteAccountTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsTile(
+      icon: IconlyLight.delete,
+      title: 'Delete account',
+      subtitle: 'Permanently close this account',
+      color: AppColors.error,
+      onTap: () async {
+        final ok = await UI.confirm(
+          context,
+          title: 'Delete account',
+          message: 'This cannot be undone. Your account will be closed.',
+          confirmText: 'Delete',
+          destructive: true,
+        );
+        if (!ok || !context.mounted) return;
+        try {
+          await context.read<AuthProvider>().deleteAccount();
+          if (!context.mounted) return;
+          context.read<CartProvider>().reset();
+          context.read<WishlistProvider>().clear();
+          context.read<NotificationProvider>().setUnread(0);
+          Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+        } catch (e) {
+          if (context.mounted) UI.toast(context, e.toString(), error: true);
+        }
+      },
+    );
+  }
+}
+
 class LogoutTile extends StatelessWidget {
   const LogoutTile({super.key});
 

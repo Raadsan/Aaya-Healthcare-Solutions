@@ -14,10 +14,11 @@ export const orderIdSchema = requestSchema({ params: idParam });
 
 export const placeOrderSchema = requestSchema({
   body: z.object({
-    addressId: formNumber({ min: 1, required: true }),
+    addressId: formNumber({ min: 1 }),
     note: optionalText(2000),
     deliveryMethod: z.enum(DELIVERY_METHODS).optional(),
     paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+    payerPhone: optionalText(32),
     zoneId: formNumber({ min: 1 }),
     itemIds: z.array(z.coerce.number().int().positive()).optional(),
     source: z.enum(ORDER_SOURCES).optional(),

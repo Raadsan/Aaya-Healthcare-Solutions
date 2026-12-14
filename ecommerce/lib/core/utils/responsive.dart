@@ -12,7 +12,7 @@ class Responsive {
   static const double maxContentWidth = 1200;
 
   /// Forms (login, address, ...) stay readable at this width.
-  static const double maxFormWidth = 480;
+  static const double maxFormWidth = 520;
 
   static double width(BuildContext context) => MediaQuery.sizeOf(context).width;
 

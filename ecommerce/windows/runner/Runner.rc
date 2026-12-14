@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "ecommerce" "\0"
+            VALUE "CompanyName", "com.raadsan.aayahealthcare" "\0"
+            VALUE "FileDescription", "Aaya" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "ecommerce" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "ecommerce.exe" "\0"
-            VALUE "ProductName", "ecommerce" "\0"
+            VALUE "InternalName", "Aaya" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.raadsan.aayahealthcare. All rights reserved." "\0"
+            VALUE "OriginalFilename", "Aaya.exe" "\0"
+            VALUE "ProductName", "Aaya" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -37,6 +37,27 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   }
 }
 
+export async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction) {
+  try {
+    const header = req.headers.authorization;
+    if (!header?.startsWith("Bearer ")) return next();
+    const payload = verifyAccessToken(header.slice(7).trim());
+    const userId = Number(payload.sub);
+    if (!Number.isInteger(userId) || userId <= 0) return next();
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: publicUserSelect,
+    });
+    if (!user || !user.isActive || !user.role?.isActive) return next();
+    req.user = user;
+    const customer = await prisma.customers.findUnique({ where: { userId: user.id } });
+    if (customer?.isActive) req.customer = customer;
+    next();
+  } catch {
+    next();
+  }
+}
+
 export function requireStaff(req: Request, _res: Response, next: NextFunction) {
   if (req.user?.role?.name === CUSTOMER_ROLE) {
     return next(new ApiError(403, "Staff access required"));

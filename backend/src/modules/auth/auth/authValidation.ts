@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { optionalText } from "../../../shared/formFields.ts";
+import { requestSchema } from "../../../shared/schemas.ts";
 
 const passwordSchema = z
   .string()
@@ -76,3 +77,32 @@ export const resetPasswordSchema = z.object({
 });
 
 export { passwordSchema };
+
+const socialEmail = z.string().trim().email("Enter a valid email").transform((value) => value.toLowerCase());
+
+export const googleLoginSchema = requestSchema({
+  body: z.object({
+    email: socialEmail,
+    name: optionalText(120),
+    image: optionalText(2048),
+    googleId: optionalText(128),
+    isGoogleLogin: z.boolean().optional(),
+    phone: optionalText(30),
+  }),
+});
+
+export const appleLoginSchema = requestSchema({
+  body: z.object({
+    email: z
+      .string()
+      .trim()
+      .email("Enter a valid email")
+      .transform((value) => value.toLowerCase())
+      .optional()
+      .nullable(),
+    name: optionalText(120),
+    appleId: optionalText(128),
+    isAppleLogin: z.boolean().optional(),
+    phone: optionalText(30),
+  }),
+});

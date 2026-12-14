@@ -221,12 +221,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               ),
               const SizedBox(height: 14),
               TextFormField(
-                controller: _city,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'City (optional)'),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
                 controller: _district,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(labelText: 'District'),

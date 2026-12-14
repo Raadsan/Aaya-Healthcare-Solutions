@@ -49,4 +49,36 @@ class AuthService {
 
   static Future<void> resetPassword(String email, String code, String password) =>
       _api.post('/auth/reset-password', body: {'email': email, 'code': code, 'password': password});
+
+  static Future<Map<String, dynamic>> googleLogin({
+    required String email,
+    String? name,
+    String? image,
+    String? googleId,
+    String? phone,
+  }) async =>
+      (await _api.post('/auth/google-login', body: {
+        'email': email,
+        'name': name,
+        'image': image,
+        'googleId': googleId,
+        'isGoogleLogin': true,
+        'phone': phone,
+      }))
+          .map;
+
+  static Future<Map<String, dynamic>> appleLogin({
+    required String email,
+    String? name,
+    String? appleId,
+  }) async =>
+      (await _api.post('/auth/apple-login', body: {
+        'email': email,
+        'name': name,
+        'appleId': appleId,
+        'isAppleLogin': true,
+      }))
+          .map;
+
+  static Future<void> deleteAccount() => _api.delete('/auth/account');
 }

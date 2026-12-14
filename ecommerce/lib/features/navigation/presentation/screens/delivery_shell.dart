@@ -80,29 +80,6 @@ class DeliveryShellState extends State<DeliveryShell> {
       ],
     );
 
-    if (Responsive.useRail(context)) {
-      return Scaffold(
-        body: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: _index,
-              onDestinationSelected: select,
-              labelType: NavigationRailLabelType.all,
-              indicatorColor: AppColors.primaryLight,
-              selectedIconTheme: IconThemeData(color: AppColors.primary),
-              selectedLabelTextStyle: TextStyle(fontFamily: AppFonts.family, fontStyle: FontStyle.normal, fontSize: 14, color: AppColors.primary, fontWeight: FontWeight.w600),
-              destinations: [
-                for (var i = 0; i < _items.length; i++)
-                  NavigationRailDestination(icon: _icon(i, false), selectedIcon: _icon(i, true), label: Text(_items[i].label)),
-              ],
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(child: pages),
-          ],
-        ),
-      );
-    }
-
     return Scaffold(
       body: pages,
       bottomNavigationBar: NavigationBar(

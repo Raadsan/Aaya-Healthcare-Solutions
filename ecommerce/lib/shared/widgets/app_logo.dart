@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:ecommerce/core/constants/asset_paths.dart';
 import 'package:ecommerce/core/theme/app_colors.dart';
 
-/// Brand mark from `images/aayaLogo.png`, used on the splash screen,
-/// login, register, and anywhere else the app shows its logo.
+/// Brand mark from `images/aayaIcon.png`.
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 84, this.background});
 

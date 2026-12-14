@@ -1,3 +1,9 @@
+# Firebase / signing secrets — add the real files locally, do not commit them
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+**/serviceAccount*.json
+**/*-firebase-adminsdk-*.json
+
 # Miscellaneous
 *.class
 *.log

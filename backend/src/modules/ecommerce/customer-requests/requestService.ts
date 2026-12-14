@@ -157,7 +157,7 @@ export async function updateRequest(id, body, actor) {
     reject: "rejected",
   };
   const reason = body.status === "reject" && body.adminNote ? ` Reason: ${body.adminNote}` : "";
-  if (userId) {
+  if (userId && (body.status === "accept" || body.status === "reject")) {
     await notifyUsers([userId], {
       title: `Request ${labels[body.status] || body.status}`,
       message: `Your request is now ${labels[body.status] || body.status}.${reason}`,

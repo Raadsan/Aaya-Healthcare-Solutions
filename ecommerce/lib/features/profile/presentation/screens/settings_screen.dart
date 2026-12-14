@@ -101,7 +101,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SettingsGroup(children: [LogoutTile()]),
+            const SettingsGroup(children: [LogoutTile(), DeleteAccountTile()]),
             const SizedBox(height: 20),
             Center(
               child: Text(

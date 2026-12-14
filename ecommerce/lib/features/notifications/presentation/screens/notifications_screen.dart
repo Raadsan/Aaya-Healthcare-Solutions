@@ -9,6 +9,7 @@ import 'package:ecommerce/core/utils/responsive.dart';
 import 'package:ecommerce/core/utils/ui.dart';
 import 'package:ecommerce/shared/widgets/common.dart';
 import 'package:ecommerce/shared/widgets/shimmers.dart';
+import 'package:ecommerce/core/push/notification_routes.dart';
 import 'package:ecommerce/features/notifications/data/models/app_notification.dart';
 import 'package:ecommerce/features/notifications/presentation/view_models/notification_provider.dart';
 
@@ -50,7 +51,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final n = _notes.items[index];
     await _notes.markRead(n.id);
     if (!mounted) return;
-    widget.onOpen?.call(context, n);
+    if (widget.onOpen != null) {
+      widget.onOpen!(context, n);
+      return;
+    }
+    openNotificationRecord(context, n);
   }
 
   Future<void> _readAll() async {

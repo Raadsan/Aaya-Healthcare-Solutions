@@ -6,7 +6,10 @@ import categoryRoutes from "./categories/categoryRoutes.ts";
 import requestRoutes from "./customer-requests/requestRoutes.ts";
 import customerRoutes from "./customers/customerRoutes.ts";
 import deliveryRoutes from "./deliveries/deliveryRoutes.ts";
+import { validate } from "../../middleware/validateMiddleware.ts";
 import notificationRoutes from "./notifications/notificationRoutes.ts";
+import { saveToken } from "./notifications/notificationController.ts";
+import { saveTokenSchema } from "./notifications/notificationValidation.ts";
 import orderRoutes from "./orders/orderRoutes.ts";
 import paymentRoutes from "./payments/paymentRoutes.ts";
 import discountRoutes from "./product-discounts/discountRoutes.ts";
@@ -34,6 +37,7 @@ router.use("/advertisements", advertisementRoutes);
 router.use("/payments", paymentRoutes);
 router.use("/settings", settingRoutes);
 router.use("/notifications", notificationRoutes);
+router.post("/announcements/save-token", validate(saveTokenSchema), saveToken);
 router.use("/reports", reportRoutes);
 
 export default router;

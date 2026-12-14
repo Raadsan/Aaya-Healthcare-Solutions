@@ -2,7 +2,7 @@ import prisma from "../../../../db/prisma.ts";
 import { ApiError } from "../../../shared/ApiError.ts";
 import { transitionStatus } from "../orders/orderService.ts";
 import { buildMeta } from "../../../shared/pagination.ts";
-import { getActivePaymentProviders, isValidProvider } from "./paymentProviders.ts";
+import { getActivePaymentProviders, isValidProvider, toPaymentProvider } from "./paymentProviders.ts";
 import { sendEvcPayment } from "./evcPayment.ts";
 import {
   getWaafiErrorMessage,
@@ -54,7 +54,7 @@ export async function initiatePayment(body, actor) {
     data: {
       orderId,
       amount,
-      provider,
+      provider: toPaymentProvider(provider),
       phone,
       accountNo: targetAccount,
       transactionId,

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
 import 'package:ecommerce/core/theme/app_colors.dart';
 import 'package:ecommerce/core/theme/fonts.dart';
 import 'package:ecommerce/core/utils/responsive.dart';
 import 'package:ecommerce/core/utils/ui.dart';
+import 'package:ecommerce/features/auth/data/models/user.dart';
+import 'package:ecommerce/features/auth/presentation/view_models/auth_provider.dart';
+import 'package:ecommerce/features/navigation/presentation/screens/auth_routes.dart';
 import 'package:ecommerce/shared/widgets/shimmers.dart';
 
 /// Shared frame for login, register and forgot password.
@@ -186,20 +191,42 @@ class AuthPrimaryButton extends StatelessWidget {
   }
 }
 
-/// "Or sign in" + Google & Apple buttons styled with [AppColors.secondaryForth].
-class AuthSocialButtons extends StatelessWidget {
+/// "Or sign in" + Google & Apple buttons. Apple stays visible on every platform.
+class AuthSocialButtons extends StatefulWidget {
   const AuthSocialButtons({super.key, this.label = 'Or sign in'});
 
   final String label;
 
   @override
+  State<AuthSocialButtons> createState() => _AuthSocialButtonsState();
+}
+
+class _AuthSocialButtonsState extends State<AuthSocialButtons> {
+  bool _busy = false;
+
+  Future<void> _run(Future<AppUser?> Function() signIn) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final user = await signIn();
+      if (!mounted || user == null) return;
+      openHomeFor(context, user);
+    } catch (e) {
+      if (mounted) UI.toast(context, e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final textPrimary = Theme.of(context).colorScheme.onSurface;
+    final auth = context.read<AuthProvider>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          label,
+          widget.label,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: AppFonts.family,
@@ -215,15 +242,17 @@ class AuthSocialButtons extends StatelessWidget {
               child: _SocialButton(
                 label: 'Google',
                 icon: const _GoogleLogo(size: 22),
-                onPressed: () => UI.toast(context, 'Google sign in dhawaan ayaa la heli doonaa.'),
+                onPressed: _busy ? null : () => _run(auth.signInWithGoogle),
               ),
             ),
             const SizedBox(width: 18),
             Expanded(
               child: _SocialButton(
                 label: 'Apple',
-                icon: const Icon(Icons.apple, size: 26, color: AppColors.black),
-                onPressed: () => UI.toast(context, 'Apple sign in dhawaan ayaa la heli doonaa.'),
+                icon: const Icon(Icons.apple, size: 26, color: AppColors.white),
+                background: AppColors.black,
+                foreground: AppColors.white,
+                onPressed: _busy ? null : () => _run(auth.signInWithApple),
               ),
             ),
           ],
@@ -234,21 +263,32 @@ class AuthSocialButtons extends StatelessWidget {
 }
 
 class _SocialButton extends StatelessWidget {
-  const _SocialButton({required this.label, required this.icon, required this.onPressed});
+  const _SocialButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.background,
+    this.foreground,
+  });
 
   final String label;
   final Widget icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final Color? background;
+  final Color? foreground;
 
   @override
   Widget build(BuildContext context) {
+    final bg = background ?? AppColors.secondaryForth;
+    final fg = foreground ?? AppColors.black;
     return SizedBox(
       height: 54,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.secondaryForth,
-          foregroundColor: AppColors.black,
+          backgroundColor: bg,
+          foregroundColor: fg,
+          disabledBackgroundColor: bg.withValues(alpha: 0.6),
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -263,11 +303,11 @@ class _SocialButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: AppFonts.family,
                   fontSize: 16,
                   fontWeight: FontWeight.w400,
-                  color: AppColors.black,
+                  color: fg,
                 ),
               ),
             ),

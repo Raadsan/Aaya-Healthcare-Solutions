@@ -76,15 +76,22 @@ export const updateDeliverySetupSchema = requestSchema({
   body: z.object({
     pickupEnabled: formBoolean,
     pickupPrice: formDecimal({ min: 0 }),
-    outsideTitle: z.string().trim().min(2).max(160),
-    outsideMessage: z.string().trim().min(2).max(280),
+    pickupTitle: z.string().trim().min(2).max(160).optional(),
+    pickupMessage: z.string().trim().min(2).max(280).optional(),
+    homeEnabled: formBoolean,
+    homePrice: formDecimal({ min: 0 }),
+    homeTitle: z.string().trim().min(2).max(160).optional(),
+    homeMessage: z.string().trim().min(2).max(280).optional(),
+    outsideEnabled: formBoolean,
+    outsideTitle: z.string().trim().min(2).max(160).optional(),
+    outsideMessage: z.string().trim().min(2).max(280).optional(),
   }),
 });
 
 const zoneBody = {
   name: z.string().trim().min(2).max(128),
-  kind: z.enum(["district", "region"]),
-  price: formDecimal({ min: 0, required: true }),
+  kind: z.enum(["district", "region"]).optional().default("district"),
+  price: formDecimal({ min: 0 }),
   isActive: formBoolean,
 };
 

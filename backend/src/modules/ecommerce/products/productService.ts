@@ -13,15 +13,18 @@ const cardSelect = {
   isActive: true,
 };
 
-function promotionInclude() {
+function promotionInclude(customerId?: number | null) {
   const now = new Date();
+  const discountFor = customerId
+    ? { OR: [{ targetType: "all" }, { targetType: "individual", customerId }] }
+    : { targetType: "all" };
   return {
     category: { select: { id: true, name: true, slug: true } },
     subcategory: { select: { id: true, name: true, slug: true } },
     images: { orderBy: [{ sortOrder: "asc" as const }, { id: "asc" as const }] },
     variants: { where: { isActive: true }, orderBy: { id: "asc" as const } },
     features: { where: activeWindow(now), take: 1 },
-    discounts: { where: activeWindow(now), orderBy: { percent: "desc" as const }, take: 1 },
+    discounts: { where: { ...activeWindow(now), ...discountFor }, orderBy: { percent: "desc" as const }, take: 1 },
   };
 }
 
@@ -97,6 +100,16 @@ function withRating(product, ratings) {
   return { ...product, ...(ratings.get(product.id) ?? { ratingAverage: 0, ratingCount: 0 }) };
 }
 
+function withVisibleDiscount(product) {
+  const discount = product.discounts?.[0];
+  if (!discount) return product;
+  return {
+    ...product,
+    discountType: "percent",
+    discountValue: Number(discount.percent ?? 0),
+  };
+}
+
 function productOrder(sort) {
   if (sort === "top") return [{ orderItems: { _count: "desc" as const } }, { id: "desc" as const }];
   if (sort === "price_asc") return [{ price: "asc" as const }, { id: "desc" as const }];
@@ -104,30 +117,43 @@ function productOrder(sort) {
   return [{ createdAt: "desc" as const }, { id: "desc" as const }];
 }
 
-export async function listProducts(query) {
+export async function listProducts(query, customerId?: number | null) {
   const search = query.search?.trim();
+  const now = new Date();
+  const visibleDiscount = {
+    discounts: {
+      some: {
+        ...activeWindow(now),
+        ...(customerId
+          ? { OR: [{ targetType: "all" }, { targetType: "individual", customerId }] }
+          : { targetType: "all" }),
+      },
+    },
+  };
+  const filters = [];
+  if (query.onSale === true) filters.push({ OR: [{ discountValue: { gt: 0 } }, visibleDiscount] });
+  if (query.onSale === false) filters.push({ AND: [{ discountValue: { lte: 0 } }, { NOT: visibleDiscount }] });
+  if (search) {
+    filters.push({
+      OR: [
+        { name: { contains: search } },
+        { slug: { contains: search } },
+        { brand: { contains: search } },
+      ],
+    });
+  }
   const where = {
     ...(query.categoryId ? { categoryId: query.categoryId } : {}),
     ...(query.subcategoryId ? { subcategoryId: query.subcategoryId } : {}),
     ...(query.isActive !== undefined ? { isActive: query.isActive } : {}),
     ...(query.isFeatured !== undefined ? { isFeatured: query.isFeatured } : {}),
-    ...(query.onSale === true ? { discountValue: { gt: 0 } } : {}),
-    ...(query.onSale === false ? { discountValue: { lte: 0 } } : {}),
-    ...(search
-      ? {
-          OR: [
-            { name: { contains: search } },
-            { slug: { contains: search } },
-            { brand: { contains: search } },
-          ],
-        }
-      : {}),
+    ...(filters.length === 1 ? filters[0] : filters.length ? { AND: filters } : {}),
   };
 
   const [items, total] = await Promise.all([
     prisma.product.findMany({
       where,
-      include: promotionInclude(),
+      include: promotionInclude(customerId),
       orderBy: productOrder(query.sort) as any,
       skip: (query.page - 1) * query.limit,
       take: query.limit,
@@ -137,16 +163,16 @@ export async function listProducts(query) {
   const ids = items.map((item) => item.id);
   const [stock, ratings] = await Promise.all([warehouseStockByProduct(ids), ratingsByProduct(ids)]);
   return {
-    items: items.map((item) => withRating(withWarehouseStock(item, stock.get(item.id) || 0), ratings)),
+    items: items.map((item) => withVisibleDiscount(withRating(withWarehouseStock(item, stock.get(item.id) || 0), ratings))),
     meta: buildMeta(query.page, query.limit, total),
   };
 }
 
-export async function getProduct(id) {
+export async function getProduct(id, customerId?: number | null) {
   const product = await prisma.product.findUnique({
     where: { id },
     include: {
-      ...promotionInclude(),
+      ...promotionInclude(customerId),
       reviews: {
         where: { isApproved: true },
         orderBy: { createdAt: "desc" as const },
@@ -160,7 +186,7 @@ export async function getProduct(id) {
     warehouseStockByProduct([product.id]),
     ratingsByProduct([product.id]),
   ]);
-  return withRating(withWarehouseStock(product, stock.get(product.id) || 0), ratings);
+  return withVisibleDiscount(withRating(withWarehouseStock(product, stock.get(product.id) || 0), ratings));
 }
 
 export async function createProduct(body, gallery = []) {

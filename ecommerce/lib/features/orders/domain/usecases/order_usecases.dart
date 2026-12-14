@@ -12,11 +12,12 @@ class OrderUseCases {
 
   Future<Order> get(int id) => OrderService.get(id);
   Future<Order> place({
-    required int addressId,
+    int? addressId,
     String? note,
     String? discountCode,
     String deliveryMethod = 'home',
-    String paymentMethod = 'waafi',
+    String paymentMethod = 'evc',
+    String? payerPhone,
     int? zoneId,
     List<int> itemIds = const [],
   }) async {
@@ -26,6 +27,7 @@ class OrderUseCases {
       discountCode: discountCode,
       deliveryMethod: deliveryMethod,
       paymentMethod: paymentMethod,
+      payerPhone: payerPhone,
       zoneId: zoneId,
       itemIds: itemIds,
     );

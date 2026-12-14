@@ -1,4 +1,5 @@
 import { asyncHandler } from "../../../shared/asyncHandler.ts";
+import { validated } from "../../../shared/http.ts";
 import { sendSuccess } from "../../../shared/response.ts";
 import { applyUploadedImage, uploadGallery } from "../../../utils/image.ts";
 import * as productService from "./productService.ts";
@@ -10,12 +11,12 @@ async function withImages(req, body) {
 }
 
 export const listProducts = asyncHandler(async (req, res) => {
-  const result = await productService.listProducts(req.validated.query);
+  const result = await productService.listProducts(validated(req).query, req.customer?.id);
   return sendSuccess(res, "Products fetched", result.items, 200, result.meta);
 });
 
 export const getProduct = asyncHandler(async (req, res) => {
-  const product = await productService.getProduct(req.validated.params.id);
+  const product = await productService.getProduct(validated(req).params.id, req.customer?.id);
   return sendSuccess(res, "Product fetched", product);
 });
 

@@ -271,6 +271,13 @@ model delivery_setting {
   id             Int      @id @default(1)
   pickupEnabled  Boolean  @default(true)
   pickupPrice    Float    @default(0)
+  pickupTitle    String   @default("Store Pickup") @db.VarChar(160)
+  pickupMessage  String   @default("Collect from the store. No district needed.") @db.VarChar(280)
+  homeEnabled    Boolean  @default(true)
+  homePrice      Float    @default(0)
+  homeTitle      String   @default("Home Delivery") @db.VarChar(160)
+  homeMessage    String   @default("Choose the district you want delivered to") @db.VarChar(280)
+  outsideEnabled Boolean  @default(true)
   outsideTitle   String   @default("Adminka ayaa idin la soo hadlayaa") @db.VarChar(160)
   outsideMessage String   @default("Goobtan home delivery looma diyaariyo. Waan kula soo xiriiri doonaa.") @db.VarChar(280)
   createdAt      DateTime @default(now())
@@ -455,6 +462,7 @@ enum PaymentProvider {
   WAAFI
   EVC
   SOMTEL
+  SOMNET
 }
 
 enum PaymentStatus {

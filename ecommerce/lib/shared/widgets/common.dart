@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:iconly/iconly.dart';
 
 import 'package:ecommerce/core/constants/app_config.dart';
+import 'package:ecommerce/core/constants/asset_paths.dart';
 import 'package:ecommerce/core/theme/app_colors.dart';
 import 'package:ecommerce/core/theme/fonts.dart';
 import 'package:ecommerce/core/utils/formatters.dart';
 import 'package:ecommerce/shared/widgets/shimmers.dart';
 
-/// Network image with a shimmer while loading and an icon if it fails.
+/// Network image with a shimmer while loading and the app placeholder if it fails.
 class AppImage extends StatelessWidget {
   const AppImage(this.path, {super.key, this.fit = BoxFit.cover, this.radius = 0, this.width, this.height, this.icon});
 
@@ -18,31 +19,43 @@ class AppImage extends StatelessWidget {
   final double? height;
   final IconData? icon;
 
-  @override
-  Widget build(BuildContext context) {
-    final url = AppConfig.imageUrl(path);
-    final fallback = Container(
-      width: width,
-      height: height,
-      color: AppColors.placeholder,
-      alignment: Alignment.center,
-      child: Icon(icon ?? IconlyLight.image, color: AppColors.textSecondaryLight, size: 28),
-    );
-
-    Widget child;
-    if (url == null) {
-      child = fallback;
-    } else {
-      child = Image.network(
-        url,
+  Widget _placeholder() => Image.asset(
+        AssetPaths.placeholder,
         width: width,
         height: height,
         fit: fit,
-        loadingBuilder: (context, img, progress) =>
-            progress == null ? img : AppShimmer(child: ShimmerBox(width: width, height: height, radius: radius)),
-        errorBuilder: (_, _, _) => fallback,
+        errorBuilder: (_, _, _) => Container(
+          width: width,
+          height: height,
+          color: AppColors.placeholder,
+          alignment: Alignment.center,
+          child: Icon(icon ?? IconlyLight.image, color: AppColors.textSecondaryLight, size: 28),
+        ),
       );
-    }
+
+  Widget _shimmer() {
+    final box = ShimmerBox(width: width, height: height, radius: radius);
+    return AppShimmer(child: width == null && height == null ? SizedBox.expand(child: box) : box);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = AppConfig.imageUrl(path);
+    final child = url == null
+        ? _placeholder()
+        : Image.network(
+            url,
+            width: width,
+            height: height,
+            fit: fit,
+            gaplessPlayback: false,
+            frameBuilder: (context, img, frame, sync) {
+              if (sync) return img;
+              return frame == null ? _shimmer() : img;
+            },
+            loadingBuilder: (context, img, progress) => progress == null ? img : _shimmer(),
+            errorBuilder: (_, _, _) => _placeholder(),
+          );
     return ClipRRect(borderRadius: BorderRadius.circular(radius), child: child);
   }
 }

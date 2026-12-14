@@ -41,20 +41,29 @@ export async function publishOrder(event, order, options: Record<string, any> = 
     const staff = await usersWithMenu(MENU_KEYS.ORDERS);
     const staffIds = staff.map((user) => user.id);
     const extraIds = options.alsoNotifyUserIds || [];
-    const notifyIds = [...staffIds, ...extraIds].filter((id) => id && id !== options.actorUserId);
-    if (event !== "order:created" && full.customer?.userId && full.customer.userId !== options.actorUserId) {
-      notifyIds.push(full.customer.userId);
-    }
-
+    const customerUserId = full.customer?.userId;
     const trackingStatus = full.delivery?.status || full.status;
-    await notifyUsers(notifyIds, {
-      title: event === "order:created" ? "New order" : "Order update",
-      message: `${full.orderNumber} is now ${trackingStatus}`,
-      type: event,
-      menuKey: MENU_KEYS.ORDERS,
-      entityType: "order",
-      entityId: full.id,
-    });
+
+    if (event === "order:created") {
+      const staffNotify = staffIds.filter((id) => id && id !== options.actorUserId);
+      await notifyUsers(staffNotify, {
+        title: "New order",
+        message: `${full.orderNumber} is now ${trackingStatus}`,
+        type: event,
+        menuKey: MENU_KEYS.ORDERS,
+        entityType: "order",
+        entityId: full.id,
+      });
+    } else if (customerUserId && customerUserId !== options.actorUserId) {
+      await notifyUsers([customerUserId], {
+        title: "Order update",
+        message: `${full.orderNumber} is now ${trackingStatus}`,
+        type: event,
+        menuKey: MENU_KEYS.ORDERS,
+        entityType: "order",
+        entityId: full.id,
+      });
+    }
 
     const staffOnly = staffIds.filter((id) => id !== full.customer?.userId);
     const extras = extraIds.filter((id) => id && id !== full.customer?.userId && !staffOnly.includes(id));

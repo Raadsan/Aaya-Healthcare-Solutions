@@ -6,7 +6,7 @@ import 'package:ecommerce/core/theme/fonts.dart';
 import 'package:ecommerce/core/utils/ui.dart';
 import 'package:ecommerce/core/utils/validators.dart';
 import 'package:ecommerce/features/auth/presentation/view_models/auth_provider.dart';
-import 'package:ecommerce/features/navigation/presentation/screens/splash_screen.dart';
+import 'package:ecommerce/features/navigation/presentation/screens/auth_routes.dart';
 import 'package:ecommerce/features/auth/presentation/screens/auth_layout.dart';
 import 'package:ecommerce/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:ecommerce/features/auth/presentation/screens/register_screen.dart';

@@ -147,7 +147,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(
                   labelText: 'Mobile money number',
-                  hintText: '25261XXXXXXX',
+                  hintText: '252',
                   prefixIcon: Icon(IconlyLight.call),
                 ),
                 validator: (v) {

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'package:ecommerce/core/network/paged.dart';
+import 'package:ecommerce/core/push/fcm_service.dart';
 import 'package:ecommerce/features/notifications/data/models/app_notification.dart';
 import 'package:ecommerce/features/notifications/domain/usecases/notification_usecases.dart';
 
@@ -14,6 +15,8 @@ class NotificationProvider extends ChangeNotifier {
   bool loading = true;
   bool loadingMore = false;
   String? error;
+
+  Future<void> saveToken() => FcmService.saveToken();
 
   Future<void> refreshCount() async {
     try {

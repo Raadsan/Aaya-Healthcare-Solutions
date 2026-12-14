@@ -27,7 +27,7 @@ export async function syncProductPromotion(productId, db = prisma) {
   const [feature, discount] = await Promise.all([
     db.productFeature.findFirst({ where: { productId, ...activeWindow(now) } }),
     db.productDiscount.findFirst({
-      where: { productId, ...activeWindow(now) },
+      where: { productId, targetType: "all", ...activeWindow(now) },
       orderBy: { percent: "desc" as const },
     }),
   ]);

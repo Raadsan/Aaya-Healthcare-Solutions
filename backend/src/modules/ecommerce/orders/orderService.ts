@@ -7,6 +7,8 @@ import { applyOrderInventory, reserveOrderItems } from "../../inventory/commerce
 import { TX } from "../../inventory/shared.ts";
 import { present as presentSettings, getSettings } from "../settings/settingService.ts";
 import { activeZone, quoteDelivery } from "../deliveries/deliverySetupService.ts";
+import { runGatewayCharge } from "../payments/chargeGateway.ts";
+import { paymentProviderFromMethod, toPaymentProvider } from "../payments/paymentProviders.ts";
 import { activeWindow, money } from "../products/productFlags.ts";
 import { publishOrder } from "../realtime/orderEvents.ts";
 
@@ -97,10 +99,11 @@ export async function placeOrder(customerId, body) {
   });
   if (!cart?.items.length) throw new ApiError(400, "Cart is empty");
 
-  const address = await prisma.address.findFirst({
-    where: { id: body.addressId, customerId },
-  });
-  if (!address) throw new ApiError(404, "Address not found");
+  const method = body.deliveryMethod || "home";
+  const address = body.addressId
+    ? await prisma.address.findFirst({ where: { id: body.addressId, customerId } })
+    : null;
+  if (method !== "pickup" && !address) throw new ApiError(404, "Address not found");
 
   const source = body.source || "other";
   let requestId = null;
@@ -116,20 +119,19 @@ export async function placeOrder(customerId, body) {
     requestId = request.id;
   }
 
-  const method = body.deliveryMethod || "home";
   const quote = await quoteDelivery();
   let deliveryFee = 0;
   let deliveryZone = null;
   if (method === "home") {
     const zone = await activeZone(body.zoneId);
     if (!zone) throw new ApiError(400, "Choose a delivery district");
-    deliveryFee = money(zone.price);
+    deliveryFee = money(quote.home?.price ?? zone.price);
     deliveryZone = zone.name;
   } else if (method === "pickup") {
     if (!quote.pickup.enabled) throw new ApiError(400, "Store pickup is not available");
     deliveryFee = quote.pickup.price;
   } else if (method === "contact") {
-    if (!String(body.note || "").trim()) throw new ApiError(400, "Write a note so we can contact you");
+    throw new ApiError(400, "This option is for admin contact. Choose home delivery or pickup to pay.");
   } else {
     throw new ApiError(400, "Choose a delivery method");
   }
@@ -237,7 +239,7 @@ export async function placeOrder(customerId, body) {
       data: {
         orderNumber: `ORD-${Date.now().toString(36).toUpperCase()}`,
         customerId,
-        addressId: address.id,
+        addressId: address?.id ?? null,
         requestId,
         source,
         status: "pending",
@@ -276,11 +278,48 @@ export async function placeOrder(customerId, body) {
       });
     }
 
+    return order;
+  }, TX);
+
+  const payerPhone = String(body.payerPhone || "").replace(/\D/g, "");
+  if (!payerPhone) {
+    await prisma.order.delete({ where: { id: placed.id } });
+    throw new ApiError(400, "Enter the number you will send the money from");
+  }
+  const charge = await runGatewayCharge({
+    provider: paymentProviderFromMethod(body.paymentMethod),
+    phone: payerPhone,
+    amount: placed.total,
+    description: `Payment for Order #${placed.orderNumber}`,
+  });
+  if (!charge.success) {
+    await prisma.order.delete({ where: { id: placed.id } });
+    throw new ApiError(400, charge.message || "Payment failed");
+  }
+
+  await prisma.payment.create({
+    data: {
+      orderId: placed.id,
+      amount: placed.total,
+      provider: toPaymentProvider(charge.provider),
+      phone: charge.phone,
+      accountNo: charge.phone,
+      transactionId: charge.transactionId,
+      referenceId: charge.transactionId,
+      status: "SUCCESS",
+      paidAt: new Date(),
+      description: `Payment for Order #${placed.orderNumber}`,
+      responseCode: charge.responseCode,
+      responseMsg: charge.message,
+      rawResponse: JSON.stringify(charge.gatewayResponse),
+    },
+  });
+
+  await prisma.$transaction(async (tx) => {
     await tx.cartitem.deleteMany({
       where: selectedIds ? { cartId: cart.id, id: { in: [...selectedIds] } } : { cartId: cart.id },
     });
-    await reserveOrderItems(tx, order.items);
-    return order;
+    await reserveOrderItems(tx, placed.items);
   }, TX);
 
   await publishOrder("order:created", placed);
@@ -405,7 +444,7 @@ export async function createStaffOrder(body, actor) {
       data: {
         orderId: order.id,
         amount: order.total,
-        provider: { waafi: "WAAFI", evc: "EVC", somtel: "SOMTEL" }[body.paymentMethod] || "WAAFI",
+        provider: paymentProviderFromMethod(body.paymentMethod),
         phone: customer.phone || String(customer.id),
         status: "SUCCESS",
         paidAt: new Date(),
@@ -525,13 +564,12 @@ export async function recordPayment(id, body, actor) {
   }
 
   const method = body.method || "cash";
-  const providerMap = { waafi: "WAAFI", evc: "EVC", somtel: "SOMTEL", cash: "WAAFI", other: "WAAFI" };
 
   await prisma.payment.create({
     data: {
       orderId: order.id,
       amount: Number(body.amount),
-      provider: providerMap[method] || "WAAFI",
+      provider: paymentProviderFromMethod(method),
       phone: order.customerId ? String(order.customerId) : "cash",
       status: "SUCCESS",
       paidAt: new Date(),
