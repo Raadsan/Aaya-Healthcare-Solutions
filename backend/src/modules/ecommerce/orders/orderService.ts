@@ -131,7 +131,11 @@ export async function placeOrder(customerId, body) {
     if (!quote.pickup.enabled) throw new ApiError(400, "Store pickup is not available");
     deliveryFee = quote.pickup.price;
   } else if (method === "contact") {
-    throw new ApiError(400, "This option is for admin contact. Choose home delivery or pickup to pay.");
+    if (quote.outside && quote.outside.enabled === false) {
+      throw new ApiError(400, "Everywhere delivery is not available");
+    }
+    deliveryFee = 0;
+    deliveryZone = address?.district || address?.city || "outside";
   } else {
     throw new ApiError(400, "Choose a delivery method");
   }

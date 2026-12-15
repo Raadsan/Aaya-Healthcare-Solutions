@@ -12,6 +12,7 @@ import 'package:ecommerce/shared/widgets/shimmers.dart';
 import 'package:ecommerce/features/orders/presentation/screens/order_detail_screen.dart';
 import 'package:ecommerce/features/auth/presentation/view_models/auth_provider.dart';
 import 'package:ecommerce/features/checkout/data/models/address.dart';
+import 'package:ecommerce/features/checkout/presentation/screens/address_screens.dart';
 import 'package:ecommerce/features/checkout/data/models/delivery_quote.dart';
 import 'package:ecommerce/features/checkout/data/models/payment_provider.dart';
 import 'package:ecommerce/features/checkout/presentation/widgets/payment_logo.dart';
@@ -47,31 +48,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final _note = TextEditingController();
   final _addrName = TextEditingController();
   final _addrPhone = TextEditingController();
+  final _district = TextEditingController();
   final _street = TextEditingController();
   final _payerPhone = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _note.addListener(_onNote);
-    _street.addListener(_onNote);
     _loadAddresses();
     _loadProviders();
   }
 
   @override
   void dispose() {
-    _note.removeListener(_onNote);
     _note.dispose();
     _addrName.dispose();
     _addrPhone.dispose();
+    _district.dispose();
     _street.dispose();
     _payerPhone.dispose();
     super.dispose();
-  }
-
-  void _onNote() {
-    if (mounted && _method == 'contact') setState(() {});
   }
 
   Future<void> _loadProviders() async {
@@ -85,7 +81,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _loadAddresses({int? select}) async {
-    setState(() => _loading = true);
+    final firstLoad = _quote == null;
+    if (firstLoad) setState(() => _loading = true);
     try {
       final list = await context.graph.addresses.list(force: true);
       if (!mounted) return;
@@ -140,17 +137,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (overwrite || _street.text.trim().isEmpty) {
       _street.text = address?.street ?? '';
     }
-  }
-
-  void _syncZoneFromAddress(Address? address) {
-    final quote = _quote;
-    if (address == null || quote == null) return;
-    final needles = {
-      address.district.trim().toLowerCase(),
-      (address.city ?? '').trim().toLowerCase(),
-    }.where((item) => item.isNotEmpty);
-    final match = quote.zones.where((zone) => needles.contains(zone.name.trim().toLowerCase())).firstOrNull;
-    if (match != null) _zoneId = match.id;
+    if (overwrite || _district.text.trim().isEmpty) {
+      _district.text = address?.district.isNotEmpty == true ? address!.district : (address?.city ?? '');
+    }
   }
 
   void _selectHome() {
@@ -158,18 +147,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _method = 'home';
       _fieldError = null;
       _applyAddress(_selected, overwrite: false);
-      _syncZoneFromAddress(_selected);
     });
-    if (_zoneId == null) _pickDistrict();
+    _pickDistrict();
   }
 
-  void _useSavedAddress(Address address) {
-    setState(() {
-      _selected = address;
-      _applyAddress(address, overwrite: true);
-      _syncZoneFromAddress(address);
-      _fieldError = null;
-    });
+  Future<void> _addAddress() async {
+    final saved = await UI.push<Address>(context, const AddressFormScreen());
+    if (saved == null || !mounted) return;
+    await _loadAddresses(select: saved.id);
+    setState(() => _applyAddress(saved, overwrite: true));
   }
 
   Future<void> _pickDistrict() async {
@@ -178,18 +164,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final picked = await showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
           children: [
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
               child: Text('Choose district', style: TextStyle(fontFamily: AppFonts.family, fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Select one registered district', style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w400, color: Color(0xFF8A847C))),
             ),
             for (final zone in quote.zones)
               ListTile(
-                title: Text(zone.name, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 15, fontWeight: FontWeight.w600)),
-                trailing: _zoneId == zone.id ? const Icon(Icons.check, color: AppColors.primary) : null,
+                title: Text(zone.name, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 15, fontWeight: FontWeight.w500)),
+                trailing: _zoneId == zone.id ? const Icon(Icons.check_circle, color: AppColors.primary) : const Icon(Icons.circle_outlined, color: Color(0xFFC4C0B8)),
                 onTap: () => Navigator.pop(context, zone.id),
               ),
           ],
@@ -197,12 +188,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
     );
     if (picked == null || !mounted) return;
+    final name = quote.zones.where((zone) => zone.id == picked).firstOrNull?.name ?? '';
     setState(() {
       _method = 'home';
       _zoneId = picked;
+      _district.text = name;
       _fieldError = null;
     });
   }
+
+  bool get _needsAddress => _method == 'home' || _method == 'contact';
 
   void _tryContinue() {
     if (_method.isEmpty) {
@@ -210,27 +205,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       UI.toast(context, 'Please choose a delivery method', error: true);
       return;
     }
-    if (_method == 'contact') {
-      setState(() => _fieldError = 'This option is for admin contact. Payment is not available.');
-      UI.toast(context, 'This option is for admin contact. Payment is not available.', error: true);
-      return;
-    }
     if (_method == 'home' && _zoneId == null) {
       setState(() => _fieldError = 'Please choose a district');
       _pickDistrict();
       return;
     }
-    if (_method == 'home' && Validators.fullName(_addrName.text) != null) {
-      setState(() => _fieldError = 'Please enter the full name for this address');
-      UI.toast(context, 'Please enter the full name for this address', error: true);
+    if (_needsAddress && Validators.fullName(_addrName.text) != null) {
+      setState(() => _fieldError = 'Please enter your full name');
+      UI.toast(context, 'Please enter your full name', error: true);
       return;
     }
-    if (_method == 'home' && Validators.phone(_addrPhone.text) != null) {
-      setState(() => _fieldError = 'Please enter the phone for this address');
-      UI.toast(context, 'Please enter the phone for this address', error: true);
+    if (_needsAddress && Validators.phone(_addrPhone.text) != null) {
+      setState(() => _fieldError = 'Please enter your phone');
+      UI.toast(context, 'Please enter your phone', error: true);
       return;
     }
-    if (_method == 'home' && _street.text.trim().length < 2) {
+    if (_method == 'contact' && _district.text.trim().length < 2) {
+      setState(() => _fieldError = 'Please enter your district');
+      UI.toast(context, 'Please enter your district', error: true);
+      return;
+    }
+    if (_needsAddress && _street.text.trim().length < 2) {
       setState(() => _fieldError = 'Please enter your street / landmark');
       UI.toast(context, 'Please enter your street / landmark', error: true);
       return;
@@ -270,14 +265,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
       var addressId = _selected?.id;
-      if (_method == 'home') {
+      if (_needsAddress) {
         final user = context.read<AuthProvider>().user;
-        final zone = _zone;
+        final district = _method == 'home' ? (_zone?.name ?? _district.text.trim()) : _district.text.trim();
         final saved = await context.graph.addresses.save(
           id: _selected?.id,
           name: _addrName.text.trim().isEmpty ? (user?.fullName ?? 'Customer') : _addrName.text.trim(),
-          city: zone?.name,
-          district: zone?.name ?? '',
+          city: district,
+          district: district,
           street: _street.text.trim(),
           phone: _addrPhone.text.trim().isEmpty ? (user?.phone ?? '') : _addrPhone.text.trim(),
           isDefault: _selected?.isDefault ?? true,
@@ -346,172 +341,150 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     children: [
                       if (_step < 2) _Steps(step: _step),
                       const SizedBox(height: 16),
-                      if (_step == 0) _shipping(subtotal) else _paymentStep(subtotal),
+                      if (_step == 0) _shipping() else _paymentStep(subtotal),
                     ],
                   ),
                 ),
     );
   }
 
-  Widget _shipping(double subtotal) {
+  InputDecoration _boxHint(String hint, {String? error}) {
+    const radius = BorderRadius.all(Radius.circular(28));
+    const line = Color(0xFFE7E2DA);
+    return InputDecoration(
+      hintText: hint,
+      errorText: error,
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      border: OutlineInputBorder(borderRadius: radius, borderSide: const BorderSide(color: line)),
+      enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: const BorderSide(color: line)),
+      focusedBorder: const OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: AppColors.primary, width: 1.4)),
+    );
+  }
+
+  Widget _shipping() {
     final quote = _quote;
+    final methods = <({String id, IconData icon, String title})>[
+      if (quote?.pickupEnabled ?? false) (id: 'pickup', icon: Icons.storefront_rounded, title: 'Store pickup'),
+      if (quote?.hasHome ?? false) (id: 'home', icon: Icons.home_rounded, title: 'Home Delivery'),
+      if (quote?.outsideEnabled ?? false) (id: 'contact', icon: Icons.location_on_rounded, title: 'Everywhere delivery'),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         const _SectionTitle('Delivery Method'),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         if (_quoteError != null)
           Text(_quoteError!, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.error))
         else if (quote == null)
           const Text('Loading delivery options...', style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w400))
-        else ...[
-          if (quote.hasHome)
-            _MethodTile(
-              selected: _method == 'home',
-              icon: IconlyLight.location,
-              title: quote.homeTitle,
-              subtitle: _method == 'home' && _zone != null ? _zone!.name : quote.homeMessage,
-              price: _method == 'home' && _zoneId != null ? Fmt.money(quote.homePrice) : '',
-              onTap: _selectHome,
-            ),
-          if (quote.pickupEnabled)
-            _MethodTile(
-              selected: _method == 'pickup',
-              icon: IconlyLight.bag,
-              title: quote.pickupTitle,
-              subtitle: quote.pickupMessage,
-              price: quote.pickupFree ? 'Free' : Fmt.money(quote.pickupPrice),
-              onTap: () => setState(() {
-                _method = 'pickup';
-                _zoneId = null;
-                _fieldError = null;
-              }),
-            ),
-          if (quote.outsideEnabled)
-            _MethodTile(
-              selected: _method == 'contact',
-              icon: IconlyLight.call,
-              title: quote.outsideTitle,
-              subtitle: quote.outsideMessage,
-              price: '',
-              onTap: () => setState(() {
-                _method = 'contact';
-                _fieldError = 'This option is for admin contact. Payment is not available.';
-              }),
-            ),
-        ],
-        if (_method == 'home') ...[
-          const SizedBox(height: 18),
-          const _SectionTitle('Delivery address'),
-          const SizedBox(height: 8),
-          if (_addresses.isNotEmpty) ...[
-            for (final address in _addresses)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    onTap: () => _useSavedAddress(address),
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _selected?.id == address.id ? AppColors.primary : Theme.of(context).dividerColor,
-                          width: _selected?.id == address.id ? 1.6 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            _selected?.id == address.id ? Icons.radio_button_checked : Icons.radio_button_off,
-                            size: 18,
-                            color: _selected?.id == address.id ? AppColors.primary : const Color(0xFFC4C0B8),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(address.name, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w600)),
-                                Text(
-                                  '${address.fullAddress} · ${address.phone}',
-                                  style: TextStyle(fontFamily: AppFonts.family, fontSize: 12, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < methods.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _MethodCard(
+                    selected: _method == methods[i].id,
+                    icon: methods[i].icon,
+                    title: methods[i].title,
+                    onTap: () {
+                      if (methods[i].id == 'home') {
+                        _selectHome();
+                        return;
+                      }
+                      setState(() {
+                        _method = methods[i].id;
+                        if (_method != 'home') _zoneId = null;
+                        _fieldError = null;
+                        if (_method == 'contact') _applyAddress(_selected, overwrite: false);
+                      });
+                    },
                   ),
                 ),
+              ],
+            ],
+          ),
+        if (_needsAddress) ...[
+          const SizedBox(height: 22),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Current Address Information',
+                  style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w400, color: Color(0xFFB5B2AC)),
+                ),
               ),
-            const SizedBox(height: 6),
-            Text(
-              'Edit below if you want to send this order to another address.',
-              style: TextStyle(fontFamily: AppFonts.family, fontSize: 12, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 10),
-          ],
+              TextButton(
+                onPressed: _addAddress,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Text(
+                  'Add new address',
+                  style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
           TextField(
             controller: _addrName,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Full name'),
+            decoration: _boxHint('Fullname'),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           TextField(
             controller: _addrPhone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Phone'),
+            decoration: _boxHint('Phone'),
           ),
-          const SizedBox(height: 10),
-          InkWell(
-            onTap: _pickDistrict,
-            borderRadius: BorderRadius.circular(16),
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: 'District',
-                errorText: _fieldError != null && _zoneId == null ? _fieldError : null,
-              ),
-              child: Text(
-                _zone?.name ?? 'Choose district',
-                style: TextStyle(
-                  fontFamily: AppFonts.family,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: _zone == null ? Theme.of(context).hintColor : null,
+          const SizedBox(height: 12),
+          if (_method == 'home')
+            GestureDetector(
+              onTap: _pickDistrict,
+              child: AbsorbPointer(
+                child: TextField(
+                  controller: _district,
+                  decoration: _boxHint(
+                    'District',
+                    error: _fieldError != null && _zoneId == null ? _fieldError : null,
+                  ),
                 ),
               ),
+            )
+          else
+            TextField(
+              controller: _district,
+              textCapitalization: TextCapitalization.words,
+              decoration: _boxHint('District'),
             ),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           TextField(
             controller: _street,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Street / landmark'),
+            decoration: _boxHint('Street / landmark'),
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         TextField(
           controller: _note,
-          maxLines: 2,
-          decoration: const InputDecoration(labelText: 'Order Notes', hintText: 'Optional note'),
+          maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: _boxHint('Write your order notes'),
         ),
-        if (_fieldError != null) ...[
+        if (_fieldError != null && !_needsAddress) ...[
           const SizedBox(height: 8),
           Text(_fieldError!, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.error)),
         ],
         const SizedBox(height: 22),
-        Opacity(
-          opacity: _method == 'contact' ? 0.45 : 1,
-          child: _PrimaryBar(label: 'Continue to Payment', onPressed: _tryContinue),
-        ),
-        const SizedBox(height: 8),
-        Text('Subtotal ${Fmt.money(subtotal)}', style: TextStyle(fontFamily: AppFonts.family, fontSize: 12, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        _PrimaryBar(label: 'Continue payment', onPressed: _tryContinue),
       ],
     );
   }
@@ -603,51 +576,45 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-class _MethodTile extends StatelessWidget {
-  const _MethodTile({required this.selected, required this.icon, required this.title, required this.subtitle, required this.price, required this.onTap});
+class _MethodCard extends StatelessWidget {
+  const _MethodCard({required this.selected, required this.icon, required this.title, required this.onTap});
   final bool selected;
   final IconData icon;
   final String title;
-  final String subtitle;
-  final String price;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: selected ? AppColors.primary : Theme.of(context).dividerColor, width: selected ? 1.6 : 1),
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(backgroundColor: AppColors.primaryLight, child: Icon(icon, color: AppColors.primary, size: 18)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 14, fontWeight: FontWeight.w600)),
-                      Text(subtitle, style: TextStyle(fontFamily: AppFonts.family, fontSize: 12, fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                if (price.isNotEmpty)
-                  Text(price, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary)),
-                const SizedBox(width: 8),
-                Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off, color: selected ? AppColors.primary : const Color(0xFFC4C0B8), size: 20),
-              ],
-            ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 118,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: selected ? AppColors.primary : const Color(0xFFE7E2DA), width: selected ? 1.6 : 1),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 32, color: AppColors.primary),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontFamily: AppFonts.family, fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.primary, height: 1.2),
+              ),
+            ],
           ),
         ),
       ),
