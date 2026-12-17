@@ -38,7 +38,7 @@ type CardKey = "pickup" | "home" | "outside";
 export function DeliverySetupScreen() {
   const access = useAccess("deliveries", "deliveries-setup");
   const [setup, setSetup] = useState<Setup | null>(null);
-  const [open, setOpen] = useState<CardKey | "all">("all");
+  const [open, setOpen] = useState<CardKey | "all" | null>("all");
   const [pickupEnabled, setPickupEnabled] = useState(true);
   const [pickupPrice, setPickupPrice] = useState("0");
   const [pickupTitle, setPickupTitle] = useState("");

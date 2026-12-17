@@ -233,6 +233,15 @@ export function ViewDialog<T extends { id: number; [key: string]: unknown }>({
     (data.orderNumber as string) ||
     `${title} #${data.id}`;
 
+  const productReviews = Array.isArray(data.reviews)
+    ? (data.reviews as Array<{
+        id: number;
+        rating: number;
+        comment?: string | null;
+        customer?: { name?: string };
+      }>)
+    : [];
+
   const isProduct =
     title.toLowerCase().includes("product") ||
     data.price !== undefined ||
@@ -743,12 +752,11 @@ export function ViewDialog<T extends { id: number; [key: string]: unknown }>({
           </div>
         ) : null}
 
-        {Array.isArray((data as { reviews?: Array<{ id: number; rating: number; comment?: string | null; customer?: { name?: string } }> }).reviews) &&
-        ((data as { reviews: unknown[] }).reviews?.length ?? 0) > 0 ? (
+        {productReviews.length > 0 ? (
           <div className="mt-4 rounded-xl border p-3">
             <p className="text-sm font-semibold">Reviews & ratings</p>
             <ul className="mt-2 space-y-2">
-              {(data as { reviews: Array<{ id: number; rating: number; comment?: string | null; customer?: { name?: string } }> }).reviews.map((review) => (
+              {productReviews.map((review) => (
                 <li key={review.id} className="rounded-lg bg-muted/30 px-3 py-2 text-sm">
                   <p className="font-medium">
                     {review.customer?.name || "Customer"} · {review.rating}/5

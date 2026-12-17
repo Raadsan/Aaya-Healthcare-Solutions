@@ -29,7 +29,7 @@ export function resolveImageUrl(url?: string | null) {
     return url;
   }
   if (url.startsWith("/")) {
-    const apiOrigin = process.env.NEXT_PUBLIC_API_ORIGIN || "http://localhost:5000";
+    const apiOrigin = process.env.NEXT_PUBLIC_API_ORIGIN || "http://localhost:9009";
     return `${apiOrigin}${url}`;
   }
   return url;

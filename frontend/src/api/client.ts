@@ -3,7 +3,7 @@ import axios from "axios";
 import { clearSession, readSession } from "@/lib/session";
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api",
+  baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:9009/api",
   headers: {
     "Content-Type": "application/json",
   },

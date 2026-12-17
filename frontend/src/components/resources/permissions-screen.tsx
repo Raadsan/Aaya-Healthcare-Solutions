@@ -29,7 +29,8 @@ export function PermissionsScreen() {
 
   const modules = useMemo(() => {
     const keys = Array.from(new Set(tree.map((menu) => menu.module || "ecommerce")));
-    return MODULE_ORDER.filter((key) => keys.includes(key)).concat(keys.filter((key) => !MODULE_ORDER.includes(key as (typeof MODULE_ORDER)[number])));
+    const known = new Set<string>(MODULE_ORDER);
+    return [...MODULE_ORDER.filter((key) => keys.includes(key)), ...keys.filter((key) => !known.has(key))];
   }, [tree]);
 
   const visibleMenus = useMemo(

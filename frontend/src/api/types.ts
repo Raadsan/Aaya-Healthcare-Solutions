@@ -25,6 +25,7 @@ export type MenuAccess = AccessFlags & {
   id: number;
   key: string;
   title: string;
+  description?: string | null;
   url: string | null;
   icon: string | null;
   order?: number | null;
