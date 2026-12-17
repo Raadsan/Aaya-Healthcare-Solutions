@@ -293,14 +293,16 @@ class SliverProductGrid extends StatelessWidget {
     super.key,
     required this.products,
     this.cardHeight = ProductCard.defaultHeight,
+    this.filterInStock = true,
   });
 
   final List<Product> products;
   final double cardHeight;
+  final bool filterInStock;
 
   @override
   Widget build(BuildContext context) {
-    final visible = ProductCard.available(products);
+    final visible = filterInStock ? ProductCard.available(products) : products;
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         return SliverGrid(

@@ -53,7 +53,10 @@ class _WishlistScreenState extends State<WishlistScreen> {
             : CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
-                  SliverPadding(padding: EdgeInsets.all(pad), sliver: SliverProductGrid(products: wishlist.items)),
+                  SliverPadding(
+                    padding: EdgeInsets.all(pad),
+                    sliver: SliverProductGrid(products: wishlist.items, filterInStock: false),
+                  ),
                 ],
               ),
       );

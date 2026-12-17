@@ -216,15 +216,20 @@ class LogoutTile extends StatelessWidget {
       color: AppColors.error,
       trailing: const SizedBox.shrink(),
       onTap: () async {
-        final ok = await UI.confirm(context,
-            title: 'Logout', message: 'Do you want to sign out?', confirmText: 'Logout', destructive: true);
+        final ok = await UI.confirm(
+          context,
+          title: 'Logout',
+          message: 'Do you want to sign out?',
+          confirmText: 'Logout',
+          destructive: true,
+        );
         if (!ok || !context.mounted) return;
-        await context.read<AuthProvider>().logout();
-        if (!context.mounted) return;
         context.read<CartProvider>().reset();
         context.read<WishlistProvider>().clear();
         context.read<NotificationProvider>().setUnread(0);
-        Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (_) => false);
+        await context.read<AuthProvider>().logout();
+        if (!context.mounted) return;
+        Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
       },
     );
   }

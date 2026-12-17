@@ -33,6 +33,7 @@ class ApiClient {
   static final ApiClient instance = ApiClient._();
 
   static const _timeout = Duration(seconds: 30);
+  static const _payTimeout = Duration(seconds: 90);
 
   /// Called on any 401 so the app can drop the session.
   void Function()? onUnauthorized;
@@ -58,7 +59,8 @@ class ApiClient {
       _send(() => http.get(_uri(path, query), headers: _headers()));
 
   Future<ApiResponse> post(String path, {Object? body}) =>
-      _send(() => http.post(_uri(path), headers: _headers(), body: jsonEncode(body ?? {})));
+      _send(() => http.post(_uri(path), headers: _headers(), body: jsonEncode(body ?? {})),
+          timeout: path.contains('/orders') || path.contains('/payments') ? _payTimeout : _timeout);
 
   Future<ApiResponse> put(String path, {Object? body}) =>
       _send(() => http.put(_uri(path), headers: _headers(), body: jsonEncode(body ?? {})));
@@ -103,10 +105,10 @@ class ApiClient {
     return 'image/jpeg';
   }
 
-  Future<ApiResponse> _send(Future<http.Response> Function() request) async {
+  Future<ApiResponse> _send(Future<http.Response> Function() request, {Duration timeout = _timeout}) async {
     http.Response response;
     try {
-      response = await request().timeout(_timeout);
+      response = await request().timeout(timeout);
     } on TimeoutException {
       throw ApiException('Server-ku wuu daahay. Fadlan mar kale isku day.');
     } catch (_) {

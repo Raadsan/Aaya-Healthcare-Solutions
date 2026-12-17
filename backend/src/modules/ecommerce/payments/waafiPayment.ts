@@ -21,8 +21,15 @@ export const isWaafiPaymentSuccess = (response) => {
   return false;
 };
 
-export const getWaafiErrorMessage = (response) =>
-  response?.responseMsg || response?.message || response?.params?.state || "Payment failed";
+export const getWaafiErrorMessage = (response) => {
+  const msg =
+    response?.responseMsg ||
+    response?.message ||
+    response?.params?.description ||
+    response?.params?.state ||
+    "Payment failed";
+  return String(msg).trim();
+};
 
 export const getWaafiTransactionId = (response, fallback) =>
   response?.params?.transactionId ||
@@ -88,10 +95,7 @@ export const sendWaafiPayment = async ({ transactionId, accountNo, amount, descr
     }
   };
 
-  console.log("Sending WaafiPay Payload (SIMULATED):", JSON.stringify(payload, null, 2));
-
   try {
-    // REAL API CALL
     const response = await fetch("https://api.waafipay.net/asm", {
       method: "POST",
       headers: {
@@ -100,11 +104,8 @@ export const sendWaafiPayment = async ({ transactionId, accountNo, amount, descr
       body: JSON.stringify(payload)
     });
 
-    const data = await response.json().catch(() => ({}));
-    console.log("Waafi API Response:", JSON.stringify(data, null, 2));
-    return data;
+    return await response.json().catch(() => ({}));
   } catch (err) {
-    console.error("Waafi API Error:", err);
     return { responseCode: "9999", responseMsg: err.message || "Network error" };
   }
 };

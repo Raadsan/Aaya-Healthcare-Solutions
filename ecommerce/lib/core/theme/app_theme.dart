@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_colors.dart';
 import 'fonts.dart';
@@ -8,6 +9,21 @@ class AppTheme {
 
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
+
+  static SystemUiOverlayStyle overlay(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final background = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
+    final icons = isDark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: icons,
+      statusBarBrightness: brightness,
+      systemNavigationBarColor: background,
+      systemNavigationBarIconBrightness: icons,
+      systemNavigationBarDividerColor: background,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
 
   static ThemeData _build(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
@@ -57,6 +73,7 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        systemOverlayStyle: overlay(brightness),
         titleTextStyle: TextStyle(fontFamily: AppFonts.family, fontSize: 20, fontWeight: AppFonts.title, color: textPrimary),
       ),
       cardTheme: CardThemeData(

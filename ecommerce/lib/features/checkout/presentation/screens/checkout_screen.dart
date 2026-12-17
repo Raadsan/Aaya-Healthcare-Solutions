@@ -7,8 +7,6 @@ import 'package:ecommerce/core/theme/fonts.dart';
 import 'package:ecommerce/core/utils/formatters.dart';
 import 'package:ecommerce/core/utils/responsive.dart';
 import 'package:ecommerce/core/utils/ui.dart';
-import 'package:ecommerce/shared/widgets/common.dart';
-import 'package:ecommerce/shared/widgets/shimmers.dart';
 import 'package:ecommerce/features/orders/presentation/screens/order_detail_screen.dart';
 import 'package:ecommerce/features/auth/presentation/view_models/auth_provider.dart';
 import 'package:ecommerce/features/checkout/data/models/address.dart';
@@ -37,7 +35,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   DeliveryQuote? _quote;
   String? _quoteError;
   List<PaymentProvider> _providers = [];
-  bool _loading = true;
   bool _placing = false;
   int _step = 0;
   String _method = '';
@@ -55,8 +52,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
-    _loadAddresses();
-    _loadProviders();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _hydrate();
+      _bootstrap();
+    });
+  }
+
+  void _hydrate() {
+    final graph = context.graph;
+    final quote = graph.deliveryOptions.peek();
+    final addresses = graph.addresses.peek();
+    final providers = graph.payments.peek();
+    if (quote != null) _quote = quote;
+    if (addresses != null && addresses.isNotEmpty) {
+      _addresses = addresses;
+      _selected = addresses.where((a) => a.isDefault).firstOrNull ?? addresses.firstOrNull;
+    }
+    if (providers != null && providers.isNotEmpty) _providers = providers;
+    _applyAddress(_selected, overwrite: false);
+    setState(() {});
+  }
+
+  Future<void> _bootstrap() async {
+    await Future.wait([
+      _loadQuote(),
+      _loadAddresses(),
+      _loadProviders(),
+    ]);
   }
 
   @override
@@ -81,10 +104,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _loadAddresses({int? select}) async {
-    final firstLoad = _quote == null;
-    if (firstLoad) setState(() => _loading = true);
     try {
-      final list = await context.graph.addresses.list(force: true);
+      final list = await context.graph.addresses.list(force: select != null);
       if (!mounted) return;
       final chosen = list.where((a) => a.id == (select ?? _selected?.id)).firstOrNull ??
           list.where((a) => a.isDefault).firstOrNull ??
@@ -94,11 +115,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _selected = chosen;
         _applyAddress(chosen, overwrite: false);
       });
-      await _loadQuote();
     } catch (e) {
       if (mounted) UI.toast(context, e.toString(), error: true);
     }
-    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _loadQuote() async {
@@ -300,7 +319,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _step = 2;
       });
     } catch (e) {
-      if (mounted) UI.toast(context, e.toString(), error: true);
+      final text = e.toString().trim().isEmpty ? 'Payment failed' : e.toString();
+      if (mounted) {
+        setState(() => _fieldError = text);
+        UI.toast(context, text, error: true);
+      }
     }
     if (mounted) setState(() => _placing = false);
   }
@@ -332,9 +355,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
       body: _step == 2 && _order != null
           ? _Receipt(order: _order!)
-          : _loading
-              ? const ListShimmer(count: 4, leadingSize: 0, itemHeight: 72)
-              : MaxWidth(
+          : MaxWidth(
                   maxWidth: 720,
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(pad, 8, pad, 24),
@@ -349,7 +370,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   InputDecoration _boxHint(String hint, {String? error}) {
-    const radius = BorderRadius.all(Radius.circular(28));
+    const radius = BorderRadius.all(Radius.circular(10));
     const line = Color(0xFFE7E2DA);
     return InputDecoration(
       hintText: hint,
@@ -366,9 +387,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _shipping() {
     final quote = _quote;
     final methods = <({String id, IconData icon, String title})>[
-      if (quote?.pickupEnabled ?? false) (id: 'pickup', icon: Icons.storefront_rounded, title: 'Store pickup'),
-      if (quote?.hasHome ?? false) (id: 'home', icon: Icons.home_rounded, title: 'Home Delivery'),
-      if (quote?.outsideEnabled ?? false) (id: 'contact', icon: Icons.location_on_rounded, title: 'Everywhere delivery'),
+      if (quote?.pickupEnabled ?? false) (id: 'pickup', icon: Icons.storefront_rounded, title: quote!.pickupTitle),
+      if (quote?.hasHome ?? false) (id: 'home', icon: Icons.home_rounded, title: quote!.homeTitle),
+      if (quote?.outsideEnabled ?? false) (id: 'contact', icon: Icons.location_on_rounded, title: quote!.outsideTitle),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,7 +436,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const Expanded(
                 child: Text(
                   'Current Address Information',
-                  style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w400, color: Color(0xFFB5B2AC)),
+                  style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w300, color: Color(0xFFB5B2AC)),
                 ),
               ),
               TextButton(
@@ -428,7 +449,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
                 child: const Text(
                   'Add new address',
-                  style: TextStyle(fontFamily: AppFonts.family, fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primary),
+                  style: TextStyle(fontFamily: AppFonts.family, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
                 ),
               ),
             ],
@@ -504,8 +525,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           keyboardType: TextInputType.phone,
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
-            labelText: 'Number you will send money from',
-            hintText: '25261XXXXXXX',
+            labelText: 'Enter your phone number',
+            hintText: '252XXXXXXX',
             prefixIcon: Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
               child: PaymentBrandLogo(provider: matched),
@@ -572,7 +593,7 @@ class _SectionTitle extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) {
-    return Text(text, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 16, fontWeight: FontWeight.w600));
+    return Text(text, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 14, fontWeight: FontWeight.w500));
   }
 }
 
@@ -586,17 +607,17 @@ class _MethodCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      color: AppColors.primaryLight,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(5),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          height: 118,
+          height: 100,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(5),
             border: Border.all(color: selected ? AppColors.primary : const Color(0xFFE7E2DA), width: selected ? 1.6 : 1),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4)),
@@ -612,7 +633,7 @@ class _MethodCard extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontFamily: AppFonts.family, fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.primary, height: 1.2),
+                style: const TextStyle(fontFamily: AppFonts.family, fontSize: 10, fontWeight: FontWeight.w500, color: AppColors.primary, height: 1.2),
               ),
             ],
           ),
@@ -659,7 +680,7 @@ class _PrimaryBar extends StatelessWidget {
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.white,
           disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
         onPressed: enabled ? onPressed : null,
         child: Text(label, style: const TextStyle(fontFamily: AppFonts.family, fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.white)),

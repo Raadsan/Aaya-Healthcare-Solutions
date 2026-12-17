@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
@@ -128,14 +129,18 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    try {
-      await gsi.GoogleSignIn().signOut();
-      await firebase_auth.FirebaseAuth.instance.signOut();
-    } catch (_) {}
     await LocalStorage.clearSession();
     user = null;
     status = AuthStatus.unauthenticated;
     notifyListeners();
+    unawaited(_signOutProviders());
+  }
+
+  Future<void> _signOutProviders() async {
+    try {
+      await gsi.GoogleSignIn().signOut();
+      await firebase_auth.FirebaseAuth.instance.signOut();
+    } catch (_) {}
   }
 
   Future<void> deleteAccount() async {

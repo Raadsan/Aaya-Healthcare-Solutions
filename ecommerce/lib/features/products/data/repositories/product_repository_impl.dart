@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ecommerce/core/cache/disk_cache.dart';
 import 'package:ecommerce/core/cache/memory_cache.dart';
 import 'package:ecommerce/core/network/paged.dart';
@@ -62,7 +64,40 @@ class ProductRepositoryImpl implements ProductRepository {
       sort: sort,
     );
     _cache.put(key, result, _ttl);
+    if (page == 1) {
+      unawaited(_disk.saveMaps(key, [for (final item in result.items) item.toJson()]));
+    }
     return result;
+  }
+
+  @override
+  List<Product>? peekList({
+    int page = 1,
+    int limit = 10,
+    String? search,
+    int? categoryId,
+    int? subcategoryId,
+    bool? featured,
+    bool? onSale,
+    String? sort,
+  }) {
+    final key = _listKey(
+      page: page,
+      limit: limit,
+      search: search,
+      categoryId: categoryId,
+      subcategoryId: subcategoryId,
+      featured: featured,
+      onSale: onSale,
+      sort: sort,
+    );
+    final cached = _cache.peek<Paged<Product>>(key);
+    if (cached != null) return cached.items;
+    final saved = _disk.maps(key);
+    if (saved == null) return null;
+    final items = saved.map(Product.fromJson).toList();
+    _cache.put(key, Paged(items, PageMeta(page: page, limit: limit, total: items.length)), _ttl);
+    return items;
   }
 
   @override

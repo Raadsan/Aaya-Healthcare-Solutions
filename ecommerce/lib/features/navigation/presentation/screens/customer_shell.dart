@@ -50,6 +50,7 @@ class CustomerShell extends StatefulWidget {
 class _CustomerShellState extends State<CustomerShell> {
   final _current = ValueNotifier<int>(CustomerTab.home);
   final _shopKey = GlobalKey<ShopScreenState>();
+  final _built = <int>{CustomerTab.home};
   CacheBus? _bus;
 
   @override
@@ -57,9 +58,17 @@ class _CustomerShellState extends State<CustomerShell> {
     super.initState();
     _bus = context.read<AppGraph>().bus..addListener(_onLive);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<CartProvider>().load();
-      context.read<WishlistProvider>().load();
       context.read<NotificationProvider>().refreshCount();
+      Future<void>.delayed(const Duration(milliseconds: 600), () {
+        if (!mounted) return;
+        context.read<WishlistProvider>().load();
+        final graph = context.read<AppGraph>();
+        graph.deliveryOptions.quote();
+        graph.addresses.list();
+        graph.payments.providers();
+      });
     });
   }
 
@@ -80,10 +89,15 @@ class _CustomerShellState extends State<CustomerShell> {
 
   void _select(int index, {int? categoryId}) {
     if (index == CustomerTab.home) context.read<NotificationProvider>().refreshCount();
+    setState(() {
+      _built.add(index);
+      _current.value = index;
+    });
     if (index == CustomerTab.shop && categoryId != null) {
-      _shopKey.currentState?.selectCategory(categoryId);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _shopKey.currentState?.selectCategory(categoryId);
+      });
     }
-    setState(() => _current.value = index);
   }
 
   void _create() => UI.push(context, const CreateRequestScreen());
@@ -107,9 +121,9 @@ class _CustomerShellState extends State<CustomerShell> {
       index: index,
       children: [
         const HomeScreen(),
-        ShopScreen(key: _shopKey),
-        OrdersScreen(tabIndex: CustomerTab.orders, current: _current),
-        const SettingsScreen(),
+        _built.contains(CustomerTab.shop) ? ShopScreen(key: _shopKey) : const SizedBox.shrink(),
+        _built.contains(CustomerTab.orders) ? OrdersScreen(tabIndex: CustomerTab.orders, current: _current) : const SizedBox.shrink(),
+        _built.contains(CustomerTab.settings) ? const SettingsScreen() : const SizedBox.shrink(),
       ],
     );
 

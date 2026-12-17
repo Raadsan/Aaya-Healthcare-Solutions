@@ -29,8 +29,8 @@ class AppGraph {
     orders = OrderUseCases(cache);
     requests = RequestUseCases(cache);
     addresses = AddressUseCases(cache);
-    payments = PaymentUseCases();
-    deliveryOptions = DeliveryOptionUseCases();
+    payments = PaymentUseCases(cache);
+    deliveryOptions = DeliveryOptionUseCases(cache);
     reviews = ReviewUseCases();
     deliveries = DeliveryUseCases();
     auth = AuthUseCases();

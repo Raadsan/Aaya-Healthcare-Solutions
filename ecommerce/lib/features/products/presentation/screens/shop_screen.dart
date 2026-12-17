@@ -100,7 +100,7 @@ class ShopScreenState extends State<ShopScreen> {
                       hintText: 'Search products, brands...',
                       prefixIcon: const Icon(IconlyLight.search, size: 20),
                       filled: true,
-                      fillColor: Color(0xFFF3EFE6),
+                      fillColor: Colors.white,
                       contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),

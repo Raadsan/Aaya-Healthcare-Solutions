@@ -62,11 +62,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadAll({bool force = false}) async {
-    final notifications = context.read<NotificationProvider>();
-    await Future.wait([
-      _home.load(force: force),
-      notifications.load(),
-    ]);
+    if (!mounted) return;
+    await _home.load(force: force);
   }
 
   @override

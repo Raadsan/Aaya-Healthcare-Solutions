@@ -16,7 +16,13 @@ class HomeSection<T> {
 
 /// Loads home data. Cached rows show immediately; a newer copy arrives behind them.
 class HomeViewModel extends ChangeNotifier {
-  HomeViewModel({required this.bannersRepo, required this.categoriesRepo, required this.products});
+  HomeViewModel({required this.bannersRepo, required this.categoriesRepo, required this.products}) {
+    _seed(banners, bannersRepo.peek());
+    _seed(categories, categoriesRepo.peek());
+    _seed(featured, products.peekList(featured: true, limit: 10));
+    _seed(discounted, products.peekList(onSale: true, limit: 10));
+    _seed(top, _topFrom(products.peekList(sort: 'top', featured: false, onSale: false, limit: 20)));
+  }
 
   final AdvertisementRepository bannersRepo;
   final CategoryRepository categoriesRepo;
@@ -27,22 +33,44 @@ class HomeViewModel extends ChangeNotifier {
   final featured = HomeSection<Product>();
   final discounted = HomeSection<Product>();
   final top = HomeSection<Product>();
+  bool _alive = true;
+
+  void _tick() {
+    if (_alive) notifyListeners();
+  }
+
+  void _seed<T>(HomeSection<T> section, List<T>? cached) {
+    if (cached == null || cached.isEmpty) return;
+    section.items = cached;
+    section.loading = false;
+  }
+
+  List<Product>? _topFrom(List<Product>? items) {
+    if (items == null) return null;
+    return [
+      for (final item in items)
+        if (!item.isFeatured && !item.hasDiscount) item,
+    ].take(10).toList();
+  }
+
+  @override
+  void dispose() {
+    _alive = false;
+    super.dispose();
+  }
 
   Future<void> load({bool force = false}) async {
     await Future.wait([
       _fill<Advertisement>(banners, bannersRepo.peek(), () => bannersRepo.list(force: force), force: force),
       _fill<Category>(categories, categoriesRepo.peek(), () => categoriesRepo.list(force: force), force: force),
-      _fill<Product>(featured, null, () async => (await products.list(featured: true, limit: 10, force: force)).items, force: force),
-      _fill<Product>(discounted, null, () async => (await products.list(onSale: true, limit: 10, force: force)).items, force: force),
+      _fill<Product>(featured, products.peekList(featured: true, limit: 10), () async => (await products.list(featured: true, limit: 10, force: force)).items, force: force),
+      _fill<Product>(discounted, products.peekList(onSale: true, limit: 10), () async => (await products.list(onSale: true, limit: 10, force: force)).items, force: force),
       _fill<Product>(
         top,
-        null,
+        _topFrom(products.peekList(sort: 'top', featured: false, onSale: false, limit: 20)),
         () async {
           final page = await products.list(sort: 'top', featured: false, onSale: false, limit: 20, force: force);
-          return [
-            for (final item in page.items)
-              if (!item.isFeatured && !item.hasDiscount) item,
-          ].take(10).toList();
+          return _topFrom(page.items) ?? [];
         },
         force: force,
       ),
@@ -50,18 +78,19 @@ class HomeViewModel extends ChangeNotifier {
   }
 
   Future<void> _fill<T>(HomeSection<T> section, List<T>? cached, Future<List<T>> Function() fetch, {bool force = false}) async {
+    if (!_alive) return;
     if (force) {
       section.loading = true;
       section.error = null;
-      notifyListeners();
+      _tick();
     } else if (cached != null && cached.isNotEmpty) {
       section.items = cached;
       section.loading = false;
-      notifyListeners();
+      _tick();
     } else if (section.items.isEmpty) {
       section.loading = true;
       section.error = null;
-      notifyListeners();
+      _tick();
     }
     try {
       section.items = await fetch();
@@ -69,7 +98,8 @@ class HomeViewModel extends ChangeNotifier {
     } catch (e) {
       if (section.items.isEmpty) section.error = e.toString();
     }
+    if (!_alive) return;
     section.loading = false;
-    notifyListeners();
+    _tick();
   }
 }

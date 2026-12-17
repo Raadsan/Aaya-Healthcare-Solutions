@@ -52,11 +52,40 @@ class AddressUseCases {
 }
 
 class DeliveryOptionUseCases {
-  Future<DeliveryQuote> quote() => DeliveryOptionService.quote();
+  DeliveryOptionUseCases(this.cache);
+  final MemoryCache cache;
+  static const key = 'delivery-quote';
+
+  DeliveryQuote? peek() => cache.peek<DeliveryQuote>(key);
+
+  Future<DeliveryQuote> quote({bool force = false}) async {
+    if (!force) {
+      final hit = cache.fresh<DeliveryQuote>(key);
+      if (hit != null) return hit;
+    }
+    final quote = await DeliveryOptionService.quote();
+    cache.put(key, quote, const Duration(minutes: 5));
+    return quote;
+  }
 }
 
 class PaymentUseCases {
-  Future<List<PaymentProvider>> providers() => PaymentService.providers();
+  PaymentUseCases(this.cache);
+  final MemoryCache cache;
+  static const key = 'payment-providers';
+
+  List<PaymentProvider>? peek() => cache.peek<List<PaymentProvider>>(key);
+
+  Future<List<PaymentProvider>> providers({bool force = false}) async {
+    if (!force) {
+      final hit = cache.fresh<List<PaymentProvider>>(key);
+      if (hit != null) return hit;
+    }
+    final list = await PaymentService.providers();
+    cache.put(key, list, const Duration(minutes: 15));
+    return list;
+  }
+
   Future<String> pay({required int orderId, required String provider, required String phone}) =>
       PaymentService.pay(orderId: orderId, provider: provider, phone: phone);
 }

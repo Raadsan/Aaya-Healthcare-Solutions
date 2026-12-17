@@ -17,6 +17,16 @@ abstract class ProductRepository {
 
   Future<Product> get(int id, {bool force = false});
   Product? peek(int id);
+  List<Product>? peekList({
+    int page = 1,
+    int limit = 10,
+    String? search,
+    int? categoryId,
+    int? subcategoryId,
+    bool? featured,
+    bool? onSale,
+    String? sort,
+  });
   Future<Paged<Review>> reviews(int productId, {int page = 1, int limit = 10});
   void invalidate();
 }
@@ -50,6 +60,26 @@ class ProductUseCases {
 
   Future<Product> get(int id, {bool force = false}) => _repo.get(id, force: force);
   Product? peek(int id) => _repo.peek(id);
+  List<Product>? peekList({
+    int page = 1,
+    int limit = 10,
+    String? search,
+    int? categoryId,
+    int? subcategoryId,
+    bool? featured,
+    bool? onSale,
+    String? sort,
+  }) =>
+      _repo.peekList(
+        page: page,
+        limit: limit,
+        search: search,
+        categoryId: categoryId,
+        subcategoryId: subcategoryId,
+        featured: featured,
+        onSale: onSale,
+        sort: sort,
+      );
   Future<Paged<Review>> reviews(int productId, {int page = 1, int limit = 10}) =>
       _repo.reviews(productId, page: page, limit: limit);
 }

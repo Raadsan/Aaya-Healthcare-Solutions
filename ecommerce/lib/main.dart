@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'package:ecommerce/core/di/app_graph.dart';
@@ -20,6 +21,7 @@ import 'package:ecommerce/features/wishlist/presentation/view_models/wishlist_pr
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(AppTheme.overlay(Brightness.light));
   await LocalStorage.init();
   final graph = AppGraph();
   final auth = AuthProvider(graph.auth);
@@ -67,6 +69,12 @@ class AayaApp extends StatelessWidget {
           themeMode: app.themeMode,
           navigatorKey: FcmService.navigatorKey,
           home: const AuthGate(),
+          builder: (context, child) {
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppTheme.overlay(Theme.of(context).brightness),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
         ),
       ),
     );

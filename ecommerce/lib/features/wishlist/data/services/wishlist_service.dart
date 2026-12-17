@@ -9,7 +9,12 @@ class WishlistService {
   /// Returns wishlist entries; each carries the product summary.
   static Future<List<Product>> list() async {
     final res = await _api.get('/wishlist');
-    return res.list.whereType<Map>().map((e) => Product.fromJson(asMap(e['product']))).toList();
+    return [
+      for (final item in res.list.whereType<Map>())
+        Product.fromJson(
+          asMap(item['product']).isNotEmpty ? asMap(item['product']) : Map<String, dynamic>.from(item),
+        ),
+    ];
   }
 
   static Future<void> add(int productId) => _api.post('/wishlist', body: {'productId': productId});

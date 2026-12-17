@@ -9,6 +9,7 @@ const include = {
       slug: true,
       price: true,
       imageUrl: true,
+      stockQuantity: true,
       isActive: true,
       isFeatured: true,
       discountValue: true,
