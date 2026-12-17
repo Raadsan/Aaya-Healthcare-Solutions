@@ -1,0 +1,7 @@
+{
+  "name": "aaya-healthcare-solutions",
+  "private": true,
+  "scripts": {
+    "prod": "npm --prefix backend run prod"
+  }
+}
