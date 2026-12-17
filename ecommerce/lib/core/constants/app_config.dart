@@ -14,7 +14,8 @@ class AppConfig {
     if (_fromEnv.isNotEmpty) return _fromEnv.replaceAll(RegExp(r'/+$'), '');
     // The Android emulator reaches the host machine through 10.0.2.2.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://192.168.8.49:9009';
+      // return 'http://192.168.8.49:9009';
+      return 'http://167.86.104.132:9009';
     }
     return 'http://localhost:9009';
   }
