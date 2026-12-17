@@ -8,6 +8,8 @@
     "dev:api": "node ./node_modules/nodemon/bin/nodemon.js --ext ts,json --exec node ./node_modules/tsx/dist/cli.mjs server.ts",
     "dev:admin": "npm --prefix ../frontend run dev",
     "dev": "concurrently -k -n api,admin -c cyan,magenta \"npm run dev:api\" \"npm run dev:admin\"",
+    "start:admin": "npm --prefix ../frontend run start",
+    "start:all": "concurrently -k -n api,admin -c cyan,magenta \"npm start\" \"npm run start:admin\"",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "prisma:generate": "node ./node_modules/prisma/build/index.js generate",
     "prisma:push": "node ./node_modules/prisma/build/index.js db push",

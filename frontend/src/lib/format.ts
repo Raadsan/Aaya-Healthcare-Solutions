@@ -1,3 +1,5 @@
+import { apiOrigin } from "@/lib/api-origin";
+
 export function money(value: number | null | undefined) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -29,8 +31,7 @@ export function resolveImageUrl(url?: string | null) {
     return url;
   }
   if (url.startsWith("/")) {
-    const apiOrigin = process.env.NEXT_PUBLIC_API_ORIGIN || "http://localhost:9009";
-    return `${apiOrigin}${url}`;
+    return `${apiOrigin()}${url}`;
   }
   return url;
 }

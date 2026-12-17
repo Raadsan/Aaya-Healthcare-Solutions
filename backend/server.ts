@@ -7,10 +7,11 @@ const app = createApp();
 const server = http.createServer(app);
 attachSocket(server);
 
-const PORT = process.env.PORT || 9009;
+const PORT = Number(process.env.PORT || 9009);
+const HOST = process.env.HOST || "0.0.0.0";
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`Server running on http://${HOST}:${PORT}`);
   console.log("Socket.io order tracking is ready.");
 });
 

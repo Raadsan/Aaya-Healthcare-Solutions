@@ -1,15 +1,17 @@
 import axios from "axios";
 
+import { apiBaseUrl } from "@/lib/api-origin";
 import { clearSession, readSession } from "@/lib/session";
 
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:9009/api",
+  baseURL: apiBaseUrl(),
   headers: {
     "Content-Type": "application/json",
   },
 });
 
 api.interceptors.request.use((config) => {
+  config.baseURL = apiBaseUrl();
   const token = readSession()?.token;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

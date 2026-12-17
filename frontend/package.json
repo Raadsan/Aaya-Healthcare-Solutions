@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node ./node_modules/next/dist/bin/next dev -p 2009",
+    "dev": "node ./node_modules/next/dist/bin/next dev -H 0.0.0.0 -p 2009",
     "build": "node ./node_modules/next/dist/bin/next build",
-    "start": "node ./node_modules/next/dist/bin/next start -p 2009",
+    "start": "node ./node_modules/next/dist/bin/next start -H 0.0.0.0 -p 2009",
     "lint": "eslint"
   },
   "dependencies": {
